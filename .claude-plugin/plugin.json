@@ -1,7 +1,7 @@
 {
   "name": "foreman",
   "version": "4.7.3",
-  "description": "Project continuity for Claude Code, Codex and Antigravity: a roadmap beside your code, grounded handoffs, and clear task status.",
+  "description": "Project continuity for Claude Code, Codex and Antigravity: a live roadmap beside your code (ROADMAP.jsonl), dependency-ranked picks, line-verified handoffs and multi-agent checkpoints.",
   "license": "MIT",
   "author": {
     "name": "Victor Villegas",

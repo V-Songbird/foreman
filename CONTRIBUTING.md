@@ -33,7 +33,7 @@ LICENSE                  # MIT
 assets/                  # the README art (banners, host cards, Ember scene,
                          # hero, demo) and the icons the manifests name
 docs/
-└── knowledge/           # how-it-works.md, settings.md, limits.md, benchmarks.md
+└── knowledge/           # how-it-works.md, install.md, settings.md, limits.md and benchmarks.md
 README.md                # one README for every host, the front page
 roadmap-schema.md        # ROADMAP.jsonl and .foreman/ file reference
 prompt-template.md       # the one handoff template; host-tuned blocks
