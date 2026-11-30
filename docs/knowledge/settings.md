@@ -23,7 +23,7 @@ This page lists everything you can set in Foreman. Most projects never open the 
 
 Settings live in `.foreman/config.json`, one file for every host. Init writes it as `{}` and leaves an existing file alone, because every setting has a safe default. A missing key means the default.
 
-| Setting | Values | Effect |
+| Setting | Values | What it does |
 | --- | --- | --- |
 | `requireVerification` | `true` (default) or `false` | `true` holds a committed task at `awaiting_acceptance` until you confirm it; `false` closes it as soon as its commit lands. It never cancels reviews you asked for |
 | `discoverySuggestions` | `true` (default) or `false` | Offers work Foreman noticed that the roadmap does not track, and asks before anything is added; [Differences between hosts](limits.md#differences-between-hosts) says when each host offers it. The roadmap is never pasted into the commit's context |
@@ -38,7 +38,7 @@ Settings live in `.foreman/config.json`, one file for every host. Init writes it
 
 Three switches live outside the settings file:
 
-| Switch | Values | Effect |
+| Setting | Values | What it does |
 | --- | --- | --- |
 | `FOREMAN_PROJECT_DIR` environment variable | A folder | Names the project root, the folder that holds `ROADMAP.jsonl`, and wins over everything else. Without it, hooks use the project their host reports and a script you run uses the host's project variable or the current folder |
 | `FOREMAN_HOST` environment variable | `claude`, `codex` or `antigravity` | Tells Foreman which host it runs in. Without it, Foreman reads each host's own environment variables, and a script run by hand in a terminal counts as Claude Code |

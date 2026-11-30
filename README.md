@@ -57,15 +57,17 @@ To get a new version, follow [Update](docs/knowledge/install.md#update).
 - **Say "where are we?"** to see what is open.
 - **Say "check the plan against the code"** if it may be stale.
 
-[Foreman settings](docs/knowledge/settings.md) lists every setting.
+Most people never change a setting. [Foreman settings](docs/knowledge/settings.md) lists all of them.
 
 ## Does it work?
 
-On August 29, 2026, Claude Sonnet 5 and Claude Opus 5 did the same tasks twice: with Foreman, and with a written task paragraph. Both got every task right. The session count and Foreman version were not recorded. The current release has no separate measurement.
+In recorded test sessions in Claude Code (August 29, 2026), Sonnet 5 and Opus 5 ran each task with Foreman and without it. Both got every task right.
+
+The session count and Foreman version were not recorded. The current release has no separate measurement.
 
 **Foreman cost more.** It added 8.3% on Sonnet 5 and 7.3% on Opus 5.
 
-It ran in Claude Code. No Codex or Antigravity session has been measured yet. Results vary between runs.
+No Codex or Antigravity session has been measured yet. Results vary between runs.
 
 [Foreman benchmarks](docs/knowledge/benchmarks.md) has every result, the method and every place Foreman loses.
 

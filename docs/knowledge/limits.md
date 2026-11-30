@@ -21,7 +21,7 @@ Foreman is for a solo developer. It is no team tracker, code-review service, una
 
 ## General limits
 
-| Limit | What it means |
+| Limit | What it means for you |
 | --- | --- |
 | Built for one developer | Foreman is no team tracker, code-review service, unattended scheduler or workflow server. Your project keeps its own data, and Foreman needs no server or account |
 | Antigravity installs | Install only from a Foundry copy. A direct clone of the Foreman repository can hold unreleased work. The install is a copy, so it changes only when you install again |
