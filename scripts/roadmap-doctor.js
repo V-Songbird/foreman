@@ -89,8 +89,8 @@ function checkEntry(entry, index, out, line) {
     return;
   }
   const {
-    STATUSES, SOURCES, KINDS, isValidModel, EFFORTS, validateDoc, isValidId,
-    ROADMAP_FORMAT_KEY, CURRENT_ROADMAP_FORMAT, isFormatMeta,
+    STATUSES, SOURCES, KINDS, isValidModel, EFFORTS, PRIORITIES, isValidWave, isValidVerify,
+    validateDoc, isValidId, ROADMAP_FORMAT_KEY, CURRENT_ROADMAP_FORMAT, isFormatMeta,
   } = roadmap();
   // [Foreman: 728] An id carrying a hidden character is located by its line.
   const id = typeof entry.id === "string" && !hiddenIn(entry.id).length ? entry.id : "";
@@ -222,6 +222,15 @@ function checkEntry(entry, index, out, line) {
   }
   if (entry.effort !== undefined && !EFFORTS.has(entry.effort)) {
     out.push(finding("unknown_effort", "error", ids, `${at}: effort ${quoted(entry.effort)} is not one of ${[...EFFORTS].join("|")}`, { field: "effort" }));
+  }
+  if (entry.priority !== undefined && !PRIORITIES.has(entry.priority)) {
+    out.push(finding("unknown_priority", "error", ids, `${at}: priority ${quoted(entry.priority)} is not one of ${[...PRIORITIES].join("|")}`, { field: "priority" }));
+  }
+  if (entry.wave !== undefined && !isValidWave(entry.wave)) {
+    out.push(finding("invalid_wave", "error", ids, `${at}: wave must be a non-empty single-line string (up to 64 characters)`, { field: "wave" }));
+  }
+  if (entry.verify !== undefined && !isValidVerify(entry.verify)) {
+    out.push(finding("invalid_type", "error", ids, `${at}: verify must be an array of non-empty single-line command strings`, { field: "verify" }));
   }
 }
 
@@ -382,7 +391,7 @@ function quoted(value, text = JSON.stringify(value)) {
 // The stored strings a handoff prints: an entry's own title, why, what, notes
 // and planned_touches, another entry's title and notes when a handoff recalls
 // it, and doc through a dependent's depends_on_docs.
-const HANDOFF_FIELDS = ["title", "why", "what", "notes", "doc", "planned_touches"];
+const HANDOFF_FIELDS = ["title", "why", "what", "notes", "doc", "planned_touches", "wave", "verify"];
 
 // [Foreman: 777] hiddenIn's view of a stored value, repaired: checked behind a
 // space, so a leading byte order mark goes too.
@@ -583,6 +592,18 @@ const CONFIG_SPEC = {
   },
   checkpoints: {
     spec: { baseBranch: STRING, branch: BOOL, onFinish: oneOf(ON_FINISH) },
+  },
+  // [Foreman: 1385] Auto-archive old terminal entries on write.
+  autoArchive: {
+    ok: (value) =>
+      typeof value === "boolean" || (
+        isObject(value)
+        && Object.keys(value).every((k) => ["enabled", "afterDays", "minTerminal"].includes(k))
+        && (value.enabled === undefined || typeof value.enabled === "boolean")
+        && (value.afterDays === undefined || (Number.isInteger(value.afterDays) && value.afterDays >= 0))
+        && (value.minTerminal === undefined || (Number.isInteger(value.minTerminal) && value.minTerminal >= 1))
+      ),
+    expected: 'true, false, or {"enabled"?: boolean, "afterDays"?: whole number >= 0, "minTerminal"?: whole number >= 1}',
   },
   // The removed lesson ledger's switches, under its name and the two older
   // ones. Any value is accepted and none does anything.

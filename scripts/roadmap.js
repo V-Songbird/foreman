@@ -42,6 +42,7 @@ const {
 
 const { projectDir, parseFlags, detectHost } = require("./runtime");
 const { POWERSHELL_HEREDOC } = require("./discovery");
+const { readConfigFile } = require("./foreman-config");
 
 function roadmapPath(root) {
   return path.join(root, "ROADMAP.jsonl");
@@ -537,6 +538,110 @@ const KINDS = new Set(["build", "decision"]);
 const MODELS = new Set(["haiku", "sonnet", "opus", "fable"]);
 const EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]);
 
+// [Foreman: 1385] Optional Format-2 fields, backward-compatible with older
+// Foreman 4.x readers (omitted when unset, ignored by readers that do not
+// know them). priority weights unset and "medium" identically at 0 so existing
+// roadmaps with no priority field keep their exact ranking order.
+const PRIORITIES = new Set(["critical", "high", "medium", "low"]);
+const PRIORITY_WEIGHT = { critical: 2, high: 1, medium: 0, low: -1 };
+
+function priorityWeight(value) {
+  return Object.hasOwn(PRIORITY_WEIGHT, value) ? PRIORITY_WEIGHT[value] : 0;
+}
+
+function validatePriority(value) {
+  if (!PRIORITIES.has(value)) {
+    throw new Error(`priority must be one of ${[...PRIORITIES].join("|")}`);
+  }
+}
+
+function isValidWave(value) {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 64 && !/[\r\n]/.test(value);
+}
+
+function validateWave(value) {
+  if (!isValidWave(value)) {
+    throw new Error("wave must be a non-empty single-line string (up to 64 characters)");
+  }
+}
+
+function isValidVerify(value) {
+  return (
+    Array.isArray(value)
+    && value.every((item) => typeof item === "string" && item.trim().length > 0 && !/[\r\n]/.test(item))
+  );
+}
+
+function validateVerify(value) {
+  if (!isValidVerify(value)) {
+    throw new Error("verify must be an array of non-empty single-line command strings");
+  }
+}
+
+const AUTO_ARCHIVE_AFTER_DAYS = 30;
+const AUTO_ARCHIVE_MIN_TERMINAL = 50;
+
+function autoArchivePolicy(root) {
+  const { config } = readConfigFile(root);
+  const raw = config.autoArchive;
+  if (raw === false) return { enabled: false };
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    if (raw.enabled === false) return { enabled: false };
+    const afterDays = Number.isInteger(raw.afterDays) && raw.afterDays >= 0
+      ? raw.afterDays
+      : AUTO_ARCHIVE_AFTER_DAYS;
+    const minTerminal = Number.isInteger(raw.minTerminal) && raw.minTerminal >= 1
+      ? raw.minTerminal
+      : (raw.afterDays !== undefined ? 1 : AUTO_ARCHIVE_MIN_TERMINAL);
+    return { enabled: true, afterDays, minTerminal };
+  }
+  return { enabled: true, afterDays: AUTO_ARCHIVE_AFTER_DAYS, minTerminal: AUTO_ARCHIVE_MIN_TERMINAL };
+}
+
+// [Foreman: 1385] Keeps ROADMAP.jsonl from growing toward the 4 MiB pane cap
+// by moving old terminal entries into .foreman/archive.jsonl after a mutation
+// lands, using the same destination-first crash-safe write order as archive.
+function autoArchiveIfNeeded(root, entries, options = {}) {
+  const policy = autoArchivePolicy(root);
+  if (!policy.enabled) return null;
+  const terminalCount = entries.filter((e) => e && TERMINAL_STATUSES.has(e.status)).length;
+  if (terminalCount < policy.minTerminal) return null;
+  const idCounts = new Map();
+  for (const e of entries) {
+    if (e && typeof e.id === "string") idCounts.set(e.id, (idCounts.get(e.id) || 0) + 1);
+  }
+  const exclude = new Set(options.excludeIds || []);
+  const candidates = entries.filter((e) => {
+    if (!e || !TERMINAL_STATUSES.has(e.status)) return false;
+    if (!isValidId(e.id) || idCounts.get(e.id) !== 1 || exclude.has(e.id)) return false;
+    if (typeof e.updated_at !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(e.updated_at)) return false;
+    const age = daysOld(e.updated_at);
+    return Number.isFinite(age) && age > policy.afterDays;
+  });
+  if (!candidates.length) return null;
+  const archived = Array.isArray(options.archived) ? [...options.archived] : readArchive(root);
+  const archivedById = new Map(archived.filter((e) => e && e.id).map((e) => [e.id, e]));
+  const moving = [];
+  const archivedIds = [];
+  for (const e of candidates) {
+    const already = archivedById.get(e.id);
+    if (already) {
+      if (JSON.stringify(already) !== JSON.stringify(e)) continue;
+      archivedIds.push(e.id);
+      continue;
+    }
+    moving.push(e);
+    archivedIds.push(e.id);
+  }
+  if (!archivedIds.length) return null;
+  const combinedArchive = [...archived, ...moving];
+  const archivedIdSet = new Set(archivedIds);
+  const remaining = entries.filter((e) => !archivedIdSet.has(e.id));
+  if (moving.length) writeArchive(root, combinedArchive);
+  writeEntries(root, remaining, otherFileResolver(() => combinedArchive));
+  return archivedIds;
+}
+
 function isValidModel(value) {
   return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/.test(value);
 }
@@ -748,8 +853,8 @@ function refuseHiddenCharacters(command, payload, fields) {
 }
 
 function cmdAdd(root, payload) {
-  refuseCredentials("add", payload, ["title", "why", "what", "notes", "planned_touches", "touches", "doc"]);
-  refuseHiddenCharacters("add", payload, ["title", "why", "what", "notes", "planned_touches", "touches", "doc"]);
+  refuseCredentials("add", payload, ["title", "why", "what", "notes", "planned_touches", "touches", "doc", "wave", "verify"]);
+  refuseHiddenCharacters("add", payload, ["title", "why", "what", "notes", "planned_touches", "touches", "doc", "wave", "verify"]);
   return withRoadmapLock(root, () => cmdAddUnlocked(root, payload));
 }
 
@@ -764,6 +869,9 @@ function cmdAddUnlocked(root, payload) {
     notes,
     doc,
     kind,
+    priority,
+    wave,
+    verify,
     ids_after,
   } = payload || {};
   // [Foreman: 130] `planned_touches` is the field; `touches` is kept as an
@@ -783,6 +891,9 @@ function cmdAddUnlocked(root, payload) {
   }
   if (doc !== undefined) validateDoc(doc);
   if (kind !== undefined) validateKind(kind);
+  if (priority !== undefined) validatePriority(priority);
+  if (wave !== undefined) validateWave(wave);
+  if (verify !== undefined) validateVerify(verify);
   const entries = readEntries(root);
   const exact = entries.find((entry) => entry.title === title);
   if (exact) {
@@ -844,14 +955,22 @@ function cmdAddUnlocked(root, payload) {
     ...(doc !== undefined ? { doc } : {}),
     // only a "decision" kind is stored; "build" (or unset) leaves no key
     ...(kind === "decision" ? { kind } : {}),
+    ...(priority !== undefined ? { priority } : {}),
+    ...(wave !== undefined ? { wave: wave.trim() } : {}),
+    ...(verify !== undefined && verify.length ? { verify } : {}),
   };
   entries.push(entry);
   const migrated = writeEntries(root, entries, otherFileResolver(() => archived));
+  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id], archived });
   const warnings = fieldWarnings([
     ["why", why, WHY_WARN_CHARS],
     ["what", what, WHAT_WARN_CHARS],
   ]);
-  const result = migrated ? { entry, migrated } : { entry };
+  const result = {
+    entry,
+    ...(migrated ? { migrated } : {}),
+    ...(autoArchived ? { auto_archived: autoArchived } : {}),
+  };
   return warnings.length ? { ...result, warnings } : result;
 }
 
@@ -1199,8 +1318,8 @@ function soleHolder(entries, id, label) {
 }
 
 function cmdUpdateStatus(root, payload) {
-  refuseCredentials("update-status", payload, ["notes", "add_touches", "doc", "model"]);
-  refuseHiddenCharacters("update-status", payload, ["notes", "doc"]);
+  refuseCredentials("update-status", payload, ["notes", "add_touches", "doc", "model", "wave", "verify"]);
+  refuseHiddenCharacters("update-status", payload, ["notes", "doc", "wave", "verify"]);
   return withRoadmapLock(root, () => cmdUpdateStatusUnlocked(root, payload));
 }
 
@@ -1217,6 +1336,9 @@ function cmdUpdateStatusUnlocked(root, payload) {
     add_touches,
     doc,
     kind,
+    priority,
+    wave,
+    verify,
     model,
     effort,
     expected_status,
@@ -1256,6 +1378,9 @@ function cmdUpdateStatusUnlocked(root, payload) {
   }
   if (doc !== undefined) validateDoc(doc);
   if (kind !== undefined) validateKind(kind);
+  if (priority !== undefined && priority !== null) validatePriority(priority);
+  if (wave !== undefined && wave !== null) validateWave(wave);
+  if (verify !== undefined) validateVerify(verify);
   if (model !== undefined && !isValidModel(model)) {
     throw new Error("model must be a model identifier: 1-128 letters, digits, dots, underscores, colons, slashes or hyphens, starting with a letter or digit");
   }
@@ -1328,6 +1453,14 @@ function cmdUpdateStatusUnlocked(root, payload) {
   // default) drops the key so the omit-when-default invariant holds.
   if (kind === "decision") entry.kind = "decision";
   else if (kind === "build") delete entry.kind;
+  if (priority === null) delete entry.priority;
+  else if (priority !== undefined) entry.priority = priority;
+  if (wave === null) delete entry.wave;
+  else if (wave !== undefined) entry.wave = wave.trim();
+  if (verify !== undefined) {
+    if (verify.length) entry.verify = verify;
+    else delete entry.verify;
+  }
   if (commit) {
     entry.commits = Array.isArray(entry.commits) ? entry.commits : [];
     if (!entry.commits.includes(commit)) entry.commits.push(commit);
@@ -1382,9 +1515,11 @@ function cmdUpdateStatusUnlocked(root, payload) {
   }
   entry.updated_at = today();
   const migrated = writeEntries(root, entries, resolve);
+  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
   const warnings = notes ? fieldWarnings([["notes", notes, NOTES_APPEND_WARN_CHARS, NOTES_WARN_HINT]]) : [];
   const result = { entry, ...graphFacts(beforeEntries, entries, { omit: [id], resolve }) };
   if (migrated) result.migrated = migrated;
+  if (autoArchived) result.auto_archived = autoArchived;
   if (derivedTouches.length) result.derived_touches = derivedTouches;
   if (drift && (drift.untouched.length || drift.unpredicted.length)) result.scope_drift = drift;
   // A staged close hands back the exact trailer line the commit message
@@ -1417,8 +1552,13 @@ function cmdAnnotateUnlocked(root, payload) {
   entry.notes = appendNote(entry.notes, notes);
   entry.updated_at = today();
   const migrated = writeEntries(root, entries);
+  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
   const warnings = fieldWarnings([["notes", notes, NOTES_APPEND_WARN_CHARS, NOTES_WARN_HINT]]);
-  const result = migrated ? { entry, migrated } : { entry };
+  const result = {
+    entry,
+    ...(migrated ? { migrated } : {}),
+    ...(autoArchived ? { auto_archived: autoArchived } : {}),
+  };
   return warnings.length ? { ...result, warnings } : result;
 }
 
@@ -1488,8 +1628,14 @@ function cmdUpdateDepsUnlocked(root, payload) {
   }
   entry.updated_at = today();
   const migrated = writeEntries(root, entries, resolve);
-  const result = { entry, ...graphFacts(beforeEntries, entries, { resolve }) };
-  return migrated ? { ...result, migrated } : result;
+  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+  const result = {
+    entry,
+    ...graphFacts(beforeEntries, entries, { resolve }),
+    ...(migrated ? { migrated } : {}),
+    ...(autoArchived ? { auto_archived: autoArchived } : {}),
+  };
+  return result;
 }
 
 // The fields a stale plan gets wrong that no other command can repair:
@@ -1501,7 +1647,7 @@ const CORRECTABLE_TEXT = ["title", "why", "what"];
 // history derived from the commits the entry already names, so there is
 // nothing here for a caller to correct — a wrong observation means the wrong
 // commit was recorded, which is a different repair.
-const CORRECTABLE_FIELDS = [...CORRECTABLE_TEXT, "kind", "planned_touches"];
+const CORRECTABLE_FIELDS = [...CORRECTABLE_TEXT, "kind", "planned_touches", "priority", "wave", "verify"];
 // Only an entry still being worked toward is correctable. Rewriting a
 // done/dropped/rejected one rewrites history: its commits, notes, and closure
 // evidence describe the task as it was worded then. An `awaiting_acceptance`
@@ -1533,17 +1679,22 @@ function touchesSetEqual(expectedValue, current) {
   return sortedExpected.every((value, index) => value === sortedCurrent[index]);
 }
 
+function arraysEqual(expectedValue, current) {
+  if (!Array.isArray(expectedValue) || expectedValue.length !== current.length) return false;
+  return expectedValue.every((value, index) => value === current[index]);
+}
+
 function cmdCorrect(root, payload) {
   // expected.* repeats what the entry already holds, so only the new values
   // are checked: a correction that removes a credential or a hidden character
   // must still go through.
-  refuseCredentials("correct", payload, [...CORRECTABLE_TEXT, "planned_touches", "touches"]);
-  refuseHiddenCharacters("correct", payload, [...CORRECTABLE_TEXT, "planned_touches", "touches"]);
+  refuseCredentials("correct", payload, [...CORRECTABLE_TEXT, "planned_touches", "touches", "wave", "verify"]);
+  refuseHiddenCharacters("correct", payload, [...CORRECTABLE_TEXT, "planned_touches", "touches", "wave", "verify"]);
   return withRoadmapLock(root, () => cmdCorrectUnlocked(root, payload));
 }
 
 function cmdCorrectUnlocked(root, payload) {
-  const { id, expected_updated_at, kind } = payload || {};
+  const { id, expected_updated_at, kind, priority, wave, verify } = payload || {};
   if (!id) throw new Error("correct requires id");
   // Same canonical-plus-alias contract as add, and the same refusal of a
   // hand-written observed surface.
@@ -1570,10 +1721,20 @@ function cmdCorrectUnlocked(root, payload) {
     text[field] = value;
   }
   if (kind !== undefined) validateKind(kind);
+  if (priority !== undefined && priority !== null) validatePriority(priority);
+  if (wave !== undefined && wave !== null) validateWave(wave);
+  if (verify !== undefined) validateVerify(verify);
   // Shape and per-path safety are both checked in plannedTouchesInput; the
   // write gate (invalid_path / non-string item) stays the backstop for
   // entries that predate it.
-  if (!Object.keys(text).length && kind === undefined && planned === undefined) {
+  if (
+    !Object.keys(text).length
+    && kind === undefined
+    && planned === undefined
+    && priority === undefined
+    && wave === undefined
+    && verify === undefined
+  ) {
     throw new Error(`correct requires at least one of ${CORRECTABLE_FIELDS.join(", ")}`);
   }
   const entries = readEntries(root);
@@ -1610,10 +1771,16 @@ function cmdCorrectUnlocked(root, payload) {
   const expected = (payload || {}).expected || {};
   const currentKind = entry.kind === "decision" ? "decision" : "build";
   const currentPlanned = Array.isArray(entry.planned_touches) ? entry.planned_touches : [];
+  const currentPriority = entry.priority ?? null;
+  const currentWave = entry.wave ?? null;
+  const currentVerify = Array.isArray(entry.verify) ? entry.verify : [];
   const contentChecks = [
     ...Object.keys(text).map((field) => [field, entry[field]]),
     ...(kind !== undefined ? [["kind", currentKind]] : []),
     ...(planned !== undefined ? [["planned_touches", currentPlanned]] : []),
+    ...(priority !== undefined ? [["priority", currentPriority]] : []),
+    ...(wave !== undefined ? [["wave", currentWave]] : []),
+    ...(verify !== undefined ? [["verify", currentVerify]] : []),
   ];
   for (const [field, current] of contentChecks) {
     // Same canonical-plus-alias precedence plannedTouchesInput reads on the
@@ -1633,7 +1800,9 @@ function cmdCorrectUnlocked(root, payload) {
     // of being refused as if someone else had edited the entry.
     const matches = field === "planned_touches"
       ? touchesSetEqual(expected[expectedKey], current)
-      : expected[expectedKey] === current;
+      : field === "verify"
+        ? arraysEqual(expected[expectedKey], current)
+        : expected[expectedKey] === current;
     if (!matches) {
       throw new Error(
         `entry ${id}'s ${field} no longer matches expected.${field} — re-read the entry and re-apply the correction on top of it`
@@ -1680,14 +1849,37 @@ function cmdCorrectUnlocked(root, payload) {
       changed.push("planned_touches");
     }
   }
+  if (priority !== undefined && priority !== (entry.priority ?? null)) {
+    if (priority === null) delete entry.priority;
+    else entry.priority = priority;
+    changed.push("priority");
+  }
+  if (wave !== undefined) {
+    const nextWave = wave === null ? null : wave.trim();
+    if (nextWave !== (entry.wave ?? null)) {
+      if (nextWave === null) delete entry.wave;
+      else entry.wave = nextWave;
+      changed.push("wave");
+    }
+  }
+  if (verify !== undefined) {
+    const current = Array.isArray(entry.verify) ? entry.verify : [];
+    if (!arraysEqual(verify, current)) {
+      if (verify.length) entry.verify = verify;
+      else delete entry.verify;
+      changed.push("verify");
+    }
+  }
   // A correction that changes nothing writes nothing — including updated_at,
   // which is the very value every other session's guard is holding, and
   // including the stamp: a no-op correction is not a correction.
   let migrated;
+  let autoArchived;
   if (changed.length) {
     entry.notes = appendNote(entry.notes, `${CORRECTION_MARKER}${changed.join(", ")}`);
     entry.updated_at = today();
     migrated = writeEntries(root, entries, resolve);
+    autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
   }
   const warnings = fieldWarnings([
     ["why", text.why, WHY_WARN_CHARS],
@@ -1697,6 +1889,7 @@ function cmdCorrectUnlocked(root, payload) {
   // empty today. Wired anyway so a later correctable field inherits it.
   const result = { entry, changed, ...graphFacts(beforeEntries, entries, { resolve }) };
   if (migrated) result.migrated = migrated;
+  if (autoArchived) result.auto_archived = autoArchived;
   return warnings.length ? { ...result, warnings } : result;
 }
 
@@ -1758,6 +1951,8 @@ function cmdList(root, filters) {
       status: e.status,
       depends_on: e.depends_on || [],
       planned_touches: e.planned_touches || [],
+      ...(e.priority !== undefined ? { priority: e.priority } : {}),
+      ...(e.wave !== undefined ? { wave: e.wave } : {}),
     }));
   } else if (idsFilter) {
     // A targeted detail read is the post-menu preparation path. Carry only
@@ -1774,6 +1969,131 @@ function cmdList(root, filters) {
     }));
   }
   return { entries: filtered };
+}
+
+// [Foreman: 1385] Point lookup by id across ROADMAP.jsonl and .foreman/archive.jsonl.
+// Enriches the row with depends_on_docs and commit_evidence just like `list --ids`.
+function cmdShow(root, flags) {
+  const id = flags && flags.id;
+  if (!id) {
+    throw new Error("show requires <id>, as in roadmap.js show 042");
+  }
+  const active = readEntries(root);
+  const activeHit = soleHolder(active, id, "ROADMAP.jsonl");
+  if (activeHit) {
+    const byId = new Map(active.map((e) => [e.id, e]));
+    const resolve = archiveResolver(root);
+    return {
+      entry: {
+        ...activeHit,
+        depends_on_docs: dependencyDocs(activeHit, byId, resolve),
+        ...(reportsEvidence(activeHit) ? { commit_evidence: evidenceSummary(root, activeHit) } : {}),
+      },
+      archived: false,
+    };
+  }
+  const archived = readArchive(root);
+  const archivedHit = soleHolder(archived, id, ARCHIVE_LABEL);
+  if (archivedHit) {
+    const byId = new Map(archived.map((e) => [e.id, e]));
+    const resolve = otherFileResolver(() => active);
+    return {
+      entry: {
+        ...archivedHit,
+        depends_on_docs: dependencyDocs(archivedHit, byId, resolve),
+        ...(reportsEvidence(archivedHit) ? { commit_evidence: evidenceSummary(root, archivedHit) } : {}),
+      },
+      archived: true,
+    };
+  }
+  throw new Error(`no entry with id ${id} in ROADMAP.jsonl or ${ARCHIVE_LABEL}`);
+}
+
+// [Foreman: 1385] Structured search across active entries and optionally the
+// archive, returning compact summary rows so callers can locate ids without
+// dumping whole JSONL files into context.
+function cmdSearch(root, flags) {
+  const f = flags || {};
+  if (f.query === undefined && f.file === undefined && f.status === undefined && f.wave === undefined) {
+    throw new Error("search requires at least one filter: --query, --file, --status, or --wave");
+  }
+  if (f.limit !== undefined && !/^[1-9]\d*$/.test(String(f.limit))) {
+    throw new Error(`invalid value for search: --limit ${f.limit}. Give a whole number of 1 or more, as in --limit 20`);
+  }
+  const limit = f.limit ? Number(f.limit) : null;
+  const statusFilter = f.status ? new Set(String(f.status).split(",")) : null;
+  const waveFilter = f.wave !== undefined ? String(f.wave).trim().toLowerCase() : null;
+  const fileFilter = f.file !== undefined ? normalizedTouch(f.file) : null;
+  const rawQuery = f.query !== undefined ? String(f.query).trim().toLowerCase() : null;
+  const queryTerms = rawQuery ? rawQuery.split(/\s+/).filter(Boolean) : [];
+
+  const rows = [
+    ...readEntries(root).map((entry) => ({ entry, archived: false })),
+    ...(f["include-archive"] ? readArchive(root).map((entry) => ({ entry, archived: true })) : []),
+  ];
+
+  const matched = [];
+  for (const row of rows) {
+    const e = row.entry;
+    if (statusFilter && !statusFilter.has(e.status)) continue;
+    if (waveFilter !== null && String(e.wave || "").trim().toLowerCase() !== waveFilter) continue;
+    if (fileFilter !== null) {
+      const touches = [...(e.planned_touches || []), ...(e.observed_touches || [])];
+      const fileHit = touches.some((t) => touchesOverlap(t, fileFilter) || normalizedTouch(t).includes(fileFilter));
+      if (!fileHit) continue;
+    }
+    let titleHit = false;
+    if (rawQuery) {
+      const titleLower = String(e.title || "").toLowerCase();
+      const haystack = [
+        e.id,
+        e.title,
+        e.why,
+        e.what,
+        e.notes,
+        e.wave,
+        e.doc,
+        ...(e.planned_touches || []),
+        ...(e.observed_touches || []),
+        ...(e.commits || []),
+        ...(e.verify || []),
+      ]
+        .filter(Boolean)
+        .join("\n")
+        .toLowerCase();
+      const fullHit = haystack.includes(rawQuery);
+      const termsHit = queryTerms.every((term) => haystack.includes(term));
+      if (!fullHit && !termsHit) continue;
+      titleHit = titleLower.includes(rawQuery) || queryTerms.every((term) => titleLower.includes(term));
+    }
+    matched.push({ entry: e, archived: row.archived, titleHit });
+  }
+
+  matched.sort((a, b) => {
+    if (a.archived !== b.archived) return a.archived ? 1 : -1;
+    if (rawQuery && a.titleHit !== b.titleHit) return a.titleHit ? -1 : 1;
+    const idA = isValidId(a.entry.id) ? parseInt(a.entry.id, 10) : -1;
+    const idB = isValidId(b.entry.id) ? parseInt(b.entry.id, 10) : -1;
+    return idB - idA;
+  });
+
+  const sliced = limit !== null ? matched.slice(0, limit) : matched;
+  const entries = sliced.map(({ entry: e, archived }) => ({
+    id: e.id,
+    title: e.title,
+    status: e.status,
+    ...(archived ? { archived: true } : {}),
+    ...(e.priority !== undefined ? { priority: e.priority } : {}),
+    ...(e.wave !== undefined ? { wave: e.wave } : {}),
+    why: menuExcerpt(e.why),
+    planned_touches: e.planned_touches || [],
+    updated_at: e.updated_at,
+  }));
+  return {
+    entries,
+    total: matched.length,
+    ...(sliced.length < matched.length ? { truncated: true } : {}),
+  };
 }
 
 // [Foreman: 134] A targeted row reports commit evidence only where there is a
@@ -1971,9 +2291,14 @@ function cmdNextCandidates(root, filters) {
       depends_on_docs: dependencyDocs(e, byId, resolve),
       ...(e.doc !== undefined ? { doc: e.doc } : {}),
       ...(e.kind !== undefined ? { kind: e.kind } : {}),
+      ...(e.priority !== undefined ? { priority: e.priority } : {}),
+      ...(e.wave !== undefined ? { wave: e.wave } : {}),
+      ...(e.verify !== undefined ? { verify: e.verify } : {}),
     }))
     .sort((a, b) => {
       if (hintWords.size && b.hint_score !== a.hint_score) return b.hint_score - a.hint_score;
+      const prioDiff = priorityWeight(b.priority) - priorityWeight(a.priority);
+      if (prioDiff !== 0) return prioDiff;
       if (b.unblocks_total !== a.unblocks_total) return b.unblocks_total - a.unblocks_total;
       if (b.unblocks !== a.unblocks) return b.unblocks - a.unblocks;
       // A candidate whose files an in_progress task is already touching
@@ -1991,6 +2316,10 @@ function cmdNextCandidates(root, filters) {
     let reason;
     if (candidate.hint_score > 0) {
       reason = `matches your hint '${filters.hint}'`;
+    } else if (priorityWeight(candidate.priority) > 0) {
+      reason = candidate.unblocks_total > 0
+        ? `priority ${candidate.priority}; unblocks ${candidate.unblocks_total} open task${candidate.unblocks_total === 1 ? "" : "s"} (${candidate.unblocks} directly)`
+        : `priority ${candidate.priority}`;
     } else if (candidate.unblocks_total > 0) {
       reason = `unblocks ${candidate.unblocks_total} open task${candidate.unblocks_total === 1 ? "" : "s"} (${candidate.unblocks} directly)`;
     } else if (
@@ -2001,6 +2330,7 @@ function cmdNextCandidates(root, filters) {
         (other) =>
           other.collision &&
           other.hint_score === candidate.hint_score &&
+          priorityWeight(other.priority) === priorityWeight(candidate.priority) &&
           other.unblocks_total === candidate.unblocks_total &&
           other.unblocks === candidate.unblocks
       )
@@ -2061,6 +2391,8 @@ function cmdNextCandidates(root, filters) {
             ...(candidate.hint_score !== undefined ? { hint_score: candidate.hint_score } : {}),
             collision: candidate.collision,
             created_at: candidate.created_at,
+            ...(candidate.priority !== undefined ? { priority: candidate.priority } : {}),
+            ...(candidate.wave !== undefined ? { wave: candidate.wave } : {}),
             reason: candidate.reason,
           }
         : candidate
@@ -2819,13 +3151,12 @@ likewise refuse a title, why, what or notes carrying a character
 check-prompt.js refuses (zero-width, a byte order mark, bidi, Unicode tags),
 naming the field, each line and code point.
 
-  add               stdin JSON: {title, why, what, source, depends_on?, planned_touches?, notes?, status?, doc?, kind?}
+  add               stdin JSON: {title, why, what, source, depends_on?, planned_touches?, notes?, status?, doc?, kind?, priority?, wave?, verify?}
                     source: "user" | "claude-suggested" | "codex-suggested" | "antigravity-suggested"
                     planned_touches: the PREDICTED file/area surface (the
                     editable half; "touches" is still accepted as an input
                     alias for it). observed_touches is never an input -- it
                     is derived at close from the commit's own diff
-
                     depends_on ids must already exist -- an id that doesn't
                     resolve would strand the entry out of next-candidates
                     status (create-time only): "planned" (default) | "rejected"
@@ -2836,6 +3167,10 @@ naming the field, each line and code point.
                     kind: "build" (default, never stored) | "decision" (resolve
                     an open question, no code) -- only "decision" is stored;
                     the pick flow hands a decision entry a "decide, don't build" rule
+                    priority: optional "critical" | "high" | "medium" | "low"
+                    (omitted when unset; unset and "medium" rank identically)
+                    wave: optional single-line grouping label (1-64 chars)
+                    verify: optional array of non-empty command strings
                     an exact existing title returns that entry with
                     deduped:true; intentional separate tasks need distinct
                     titles so every add remains safe to replay
@@ -2913,7 +3248,7 @@ naming the field, each line and code point.
                     was later dropped; removing an id that isn't there is a
                     no-op; returns the same compact graph-fact fields when
                     the edge change makes them non-empty
-  correct           stdin JSON: {id, expected_updated_at, expected?, title?, why?, what?, kind?, planned_touches?}
+  correct           stdin JSON: {id, expected_updated_at, expected?, title?, why?, what?, kind?, planned_touches?, priority?, wave?, verify?}
                     the supported repair for an entry whose description or
                     planned files went stale -- at least one correctable
                     field is required, each is a full replacement (title/why/
@@ -3002,6 +3337,18 @@ naming the field, each line and code point.
                     source, so a crash duplicates an id rather than losing
                     it; re-running the same call finishes the move, and
                     doctor reports the gap as duplicate_across_files
+  show              argument: <id>
+                    point lookup for one entry across ROADMAP.jsonl and
+                    .foreman/archive.jsonl; returns {entry, archived:boolean}
+                    with depends_on_docs and commit_evidence like list --ids
+  search            flag: --query "text"   (case-insensitive substring/term match across fields)
+                    flag: --file "path"    (folder-aware or path-substring match on planned/observed touches)
+                    flag: --status planned,done   (optional, comma-separated)
+                    flag: --wave "wave-1"  (case-insensitive wave match)
+                    flag: --include-archive   (also search .foreman/archive.jsonl)
+                    flag: --limit N        (optional cap; whole number of 1 or more)
+                    at least one of --query, --file, --status, or --wave is
+                    required; returns compact summary rows {entries, total}
   list              flag: --status planned,in_progress   (optional, comma-separated)
                     flag: --ids 002,005   (optional, comma-separated, combinable with --status)
                     targeted full rows add depends_on_docs (direct
@@ -3200,6 +3547,8 @@ const SUBCOMMAND_FLAGS = {
   "reassign-id": {},
   archive: {},
   restore: {},
+  show: {},
+  search: { query: "value", file: "value", status: "list", wave: "value", "include-archive": "switch", limit: "value" },
   list: { status: "list", ids: "list", summary: "switch", stats: "switch", archived: "switch" },
   "next-candidates": { limit: "value", menu: "switch", hint: "value" },
   step: {
@@ -3228,9 +3577,11 @@ function main() {
     return;
   }
   if (!Object.hasOwn(SUBCOMMAND_FLAGS, sub)) {
-    // [Foreman: 1263] Transcripts show `get`, `show` and `help` tried as subcommands.
-    const readOne = "To read one entry, use list --ids <id>";
-    const hint = new Map([["get", readOne], ["show", readOne], ["help", "For usage, pass --help"]]).get(sub);
+    // [Foreman: 1263] Transcripts show `get` and `help` tried as subcommands.
+    const hint = new Map([
+      ["get", "To read one entry, use show <id> (or list --ids <id>)"],
+      ["help", "For usage, pass --help"],
+    ]).get(sub);
     throw new Error(
       `unknown subcommand: ${sub}. Use ${Object.keys(SUBCOMMAND_FLAGS).join("|")}` + (hint ? `. ${hint}` : ""),
     );
@@ -3245,7 +3596,8 @@ function main() {
     process.stdout.write(lines.slice(start, end).join("\n") + "\n");
     return;
   }
-  const flags = parseFlags(sub, SUBCOMMAND_FLAGS[sub], rest, sub === "step" ? "flow" : undefined);
+  const positional = sub === "step" ? "flow" : sub === "show" ? "id" : undefined;
+  const flags = parseFlags(sub, SUBCOMMAND_FLAGS[sub], rest, positional);
   const root = projectDir();
   let result;
   switch (sub) {
@@ -3272,6 +3624,12 @@ function main() {
       break;
     case "restore":
       result = cmdRestore(root, readStdinJSON());
+      break;
+    case "show":
+      result = cmdShow(root, flags);
+      break;
+    case "search":
+      result = cmdSearch(root, flags);
       break;
     case "list":
       result = cmdList(root, flags);
@@ -3324,6 +3682,8 @@ module.exports = {
   cmdReassignId,
   cmdArchive,
   cmdRestore,
+  cmdShow,
+  cmdSearch,
   cmdList,
   cmdNextCandidates,
   cmdStepPick,
@@ -3381,6 +3741,14 @@ module.exports = {
   MODELS,
   isValidModel,
   EFFORTS,
+  PRIORITIES,
+  PRIORITY_WEIGHT,
+  priorityWeight,
+  isValidWave,
+  isValidVerify,
+  AUTO_ARCHIVE_AFTER_DAYS,
+  AUTO_ARCHIVE_MIN_TERMINAL,
+  autoArchivePolicy,
   DUPLICATE_THRESHOLD,
   MAX_MATCHES,
   // [Foreman: 177] The one definition of "still correctable", exported so the

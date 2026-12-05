@@ -126,6 +126,9 @@ drops them, without adding them to the prefix's count.
 | `model` | string | no — omitted entirely when not set | Which model **actually executed** this entry, recorded on `update-status` (typically the close), never on `add` (an entry being created hasn't run yet). Any identifier of 1–128 letters, digits, dots, underscores, colons, slashes or hyphens, starting with a letter or digit, is accepted (`isValidModel` in `scripts/roadmap.js`). A Claude Code session records its family label — `haiku \| sonnet \| opus \| fable` (`MODELS`) — because the handoff's close note asks for it, which keeps Claude Code history comparable; a Codex session records the exact id, such as `gpt-5.6-sol`. A valid identifier says nothing about whether that model exists. Nothing recommends a model at craft time — Foreman never asks which model should run a task — so this is a plain record of what did. Self-reported by whoever closes the entry: it cannot be detected, since hook input carries no model, and it is read back by `list --stats`, which counts each recorded value as written — family labels and exact ids side by side, so a count under one convention is not comparable with the other. |
 | `effort` | enum | no — omitted entirely when not set | `none \| minimal \| low \| medium \| high \| xhigh \| max \| ultra` — the reasoning effort the executing session ran at, recorded the same way and under the same rules as `model`, and read back by the same `list --stats`. `none`, `minimal` and `ultra` are tiers a Codex session may record, and which values exist at all depends on the host and model. Also self-reported and never dispatched: Claude Code's `Agent` tool takes no effort argument and a Codex handoff requests no override, so the record is only whatever the session was already set to. Accepted set is `EFFORTS` in `scripts/roadmap.js`. |
 | `kind` | enum | no — omitted entirely when `build` | The task's purpose: `"build"` (implement a slice — the default, so it's never written to the file) or `"decision"` (resolve an open question, producing a recorded decision rather than code). Set at `add`, `update-status`, or `correct` (reclassifying back to `"build"` drops the key), same omit-when-default shape as `doc`: only `"decision"` is stored, and an entry with no `kind` key is a build. The `roadmap` skill's pick flow reads it and, for a decision entry, adds a "decide, don't build" rule to the handoff prompt. It exists because a decision-shaped entry with no such rule gets implemented straight into code a measurable fraction of the time instead of decided; `kind` is what declares the difference once, on the entry, instead of hoping each session infers it. |
+| `priority` | enum | no — omitted entirely when not set | Optional explicit urgency tier: `"critical" \| "high" \| "medium" \| "low"`. Backward-compatible Format-2 field (no format bump; older 4.x readers ignore it). In `next-candidates`, explicit priority ranks after `--hint` and before `unblocks_total`: `"critical"` (+2) and `"high"` (+1) rank above unset/`"medium"` (0), and `"low"` (-1) ranks below. Set at `add`, `update-status`, or `correct` (`null` clears the key). |
+| `wave` | string | no — omitted entirely when not set | Optional single-line grouping label (1–64 chars, e.g. `"wave-1"`, `"1A"`) for phase or batch scheduling. Backward-compatible Format-2 field; filterable in `search --wave` and checked by `doctor` (`invalid_wave`). Set at `add`, `update-status`, or `correct` (`null` clears the key). |
+| `verify` | array\<string\> | no — omitted entirely when empty/not set | Optional list of non-empty single-line verification command strings (e.g. `["node --test tests/roadmap.test.js"]`). Backward-compatible Format-2 field; checked by `doctor` (`invalid_type`) and credential/hidden-character input gates. Set at `add`, `update-status`, or `correct` (`[]` clears the key). |
 
 **Using more than one host on one project.** Claude Code, Codex and
 Antigravity read and write these same files through the same script, so every
@@ -519,11 +522,24 @@ project with no archive never pays for the second file.
 
 **Views stay active-only by construction.** `readEntries` returns the
 active file, so `list`, `next-candidates`, the hooks, and everything else
-exclude archived work without remembering to filter. `list --archived` is
-the one way in, and it takes the same `--ids`/`--status`/`--summary`
+exclude archived work without remembering to filter. `show <id>` checks active
+entries first and falls back to `.foreman/archive.jsonl` (returning
+`archived: true`), `search --include-archive` searches across both files, and
+`list --archived` reads the archive with the same `--ids`/`--status`/`--summary`
 filters. Archived entries are not editable in place: `update-status`,
 `annotate`, `update-deps`, and `correct` refuse an archived id and name
 `restore`.
+
+**Auto-archive on write.** To keep `ROADMAP.jsonl` well below the 4 MiB pane
+cap without manual sweeps, normal mutations (`add`, `update-status`, `annotate`,
+`update-deps`, `correct`) automatically move terminal entries (`done`,
+`dropped`, `rejected`) whose `updated_at` is older than 30 days into
+`.foreman/archive.jsonl` once the live file holds at least 50 terminal entries,
+using the same crash-safe destination-first write order as `archive` and
+reporting moved ids in `auto_archived`. The entry being mutated is never
+auto-archived by its own call, and `restore`, `migrate`, `doctor --fix`, and
+`reassign-id` never auto-archive. Configure or disable via `autoArchive` in
+`.foreman/config.json` (`false`, `true`, or `{enabled?, afterDays?, minTerminal?}`).
 
 **Guards.** The archive is a shared ledger like `ROADMAP.jsonl` — a task's
 own commit must not carry it (`isSharedLedger` in `scripts/safe-commit.js`).
