@@ -1854,7 +1854,7 @@ describe('unknown flags', () => {
     const { status, json } = run(['list', '--id', '001']);
     assert.equal(status, 1);
     assert.equal(json.ok, false);
-    assert.equal(json.error, 'unknown flag for list: --id. Valid flags: --status, --ids, --summary, --stats, --archived');
+    assert.equal(json.error, 'unknown flag for list: --id. Valid flags: --status, --ids, --summary, --stats, --archived, --repo');
     assert.equal(json.entries, undefined);
   });
 
@@ -1867,7 +1867,7 @@ describe('unknown flags', () => {
   test('a subcommand refuses an unknown flag and writes nothing', () => {
     const { status, json } = run(['update-status', '--id', '001'], { id: '001', status: 'in_progress' });
     assert.equal(status, 1);
-    assert.equal(json.error, 'unknown flag for update-status: --id. Valid flags: --input');
+    assert.equal(json.error, 'unknown flag for update-status: --id. Valid flags: --input, --repo');
     assert.equal(run(['list', '--ids', '001']).json.entries[0].status, 'planned');
 
     const noFlag = run(['migrate', '--force']);
@@ -1881,7 +1881,7 @@ describe('unknown flags', () => {
 // the call: `list 640` printed the whole roadmap, `list --ids 640 641` dropped
 // 641, and `list --ids` alone filtered to nothing.
 describe('flag values', () => {
-  const LIST_FLAGS = 'Valid flags: --status, --ids, --summary, --stats, --archived';
+  const LIST_FLAGS = 'Valid flags: --status, --ids, --summary, --stats, --archived, --repo';
 
   beforeEach(() => {
     writeRoadmap(project, [
@@ -1989,7 +1989,7 @@ describe('flag values', () => {
   test('a subcommand refuses a stray positional argument and writes nothing', () => {
     const { status, json } = run(['update-status', '001'], { id: '001', status: 'in_progress' });
     assert.equal(status, 1);
-    assert.equal(json.error, 'unexpected argument for update-status: 001. A value goes after its flag (--flag value or --flag=value). Valid flags: --input');
+    assert.equal(json.error, 'unexpected argument for update-status: 001. A value goes after its flag (--flag value or --flag=value). Valid flags: --input, --repo');
     assert.equal(run(['list', '--ids', '001']).json.entries[0].status, 'planned');
 
     const noArg = run(['migrate', '001']);
@@ -2394,7 +2394,7 @@ describe('--help', () => {
     assert.match(result.stdout, /^ {2}list {2,}flag: --status/);
     assert.match(result.stdout, /--archived/);
     assert.doesNotMatch(result.stdout, /next-candidates|roadmap\.js --/);
-    assert.equal(result.stdout.trim().split('\n').length, 17);
+    assert.equal(result.stdout.trim().split('\n').length, 18);
   });
 
   test('every subcommand has a section to print', () => {

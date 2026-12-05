@@ -1,332 +1,30 @@
 # Foreman — prompt template
 
-<!-- foreman:practices lastmod:2026-10-13
-     source-a: https://code.claude.com/docs/en/best-practices.md
-     source-b: https://code.claude.com/docs/en/sub-agents.md
-     source-c: Anthropic Prompting 101 — Code w/ Claude 2025-05-22
-     source-d: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1
-               The background-agent autonomy paragraph quotes the first block
-               of its "Finish the whole task" section, with two parts left
-               out. Its stop sentence names two of the three pauses, so the
-               pause policy stands in for it. Its exception for a user who
-               asks a question or describes a problem is also left out:
-               every handoff ends in an explicit request, and its "thinking
-               out loud" trips the gate's reasoning-echo warning. The
-               section's "Delivering work" block is not carried: the page
-               allows the first block alone when prompt length matters, and
-               scope_discipline already sets a reinforced handoff's scope.
-               The pause policy and the reasoning_extraction warning cited
-               as source-d are quoted from its predecessor,
-               https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5
-               The user-present paragraph is Foreman's own wording of the
-               same three pauses.
-     source-e: Claude Code 2.1.214 embedded delegation guidance
-     source-f: https://code.claude.com/docs/en/prompt-library.md
-     source-g: https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md
-     source-h: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
-               (the living reference for every current Claude model; no
-               fixed block quotes it)
-     source-i: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5
-               The background-agent autonomy paragraph adds the early-stop
-               part of its "Unattended agentic runs" standing paragraph: a
-               message with no tool call ends the turn, the four early stops
-               it names, and carrying on past an open decision with a
-               recommendation, which a background agent gives in its final
-               message. Left out: the "standing instruction from the user"
-               framing, since a handoff is a task, not a system prompt;
-               "Status notes are welcome", since a handoff leaves how much to
-               narrate to the session's output style and says nothing about
-               it; the
-               self-check that deletes an offer to wait, since the
-               last-paragraph check already does that work; its wanted stop
-               where nothing can move without the user and its confirmation
-               sentence, since the pauses for input only the user can provide
-               and for a destructive or irreversible action cover both; and
-               its wanted stop where the block is deliberately protected from
-               the agent, which no pause names. That stop is not carried
-               because the three pauses stay the ones the user-present
-               paragraph names, and the host's permission system already
-               refuses an action it denies; adding it would change the shared
-               pause policy. The page leaves the addition out where someone is there
-               to answer, so the user-present paragraph does not take it. The
-               Workflow-stage paragraph takes the same early-stop part, since
-               nobody watches a stage either: the coordinator stands in for
-               the user, and the recommendation goes in the structured report,
-               which is the stage's final message, as its question does. It
-               leaves out what the background-agent paragraph leaves out, for
-               the same reasons; "Status notes are welcome" also has no
-               reader there, since only the structured report reaches the
-               coordinator.
-     source-j: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5
-     source-k: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5
-               Their keep-working sentence stops only when the work cannot go
-               on without the user or before a risky step, which the three
-               pauses already name.
-               The Claude `stop_and_report` paragraph joins their
-               stop-and-report paragraph, in source-j's wording, which also
-               names tests and files, with source-j's paragraph against
-               self-started review rounds and reviewer sub-agents. "The user
-               asked for" becomes "you were asked for", because a handoff's
-               request is the prompt, and a review is exempt whoever asked
-               for it. The trigger adds "including any commit or close step
-               given above": the paragraph follows the entry or coordinator
-               paragraph, and "done and checked" alone could be read as
-               stopping before the entry's close or the commit. The
-               Workflow-stage variant returns the structured
-               report and names a suggestion there, as its scope_discipline
-               does. Both profiles carry it: the pages see unrequested
-               additions at every effort level, which no profile signal
-               predicts, and ordinary fresh work, the standard profile's, is
-               where an addition goes unnoticed.
-               The gate treats it as it treats `codex_runtime`: a Claude Code
-               handoff with no trace of it passes with a warning, since a
-               prompt saved before the rule still runs, while one that carries
-               its last sentence ("If you think an addition or a deeper
-               review would help") in a reworded paragraph, or the other
-               variant, is refused: such a prompt was edited by hand or
-               crafted under an earlier wording of the paragraph, and either
-               way it must be crafted again.
-               The Claude `verification_scope` quotes their coding-verification
-               paragraph verbatim, then adds one Foreman sentence: a single
-               hand-run check on the edge input a reviewer would try first,
-               because many defects reviews found in finished work were such
-               inputs. It follows the fix-ceiling line, so both
-               profiles carry it on an implementation's verification block; an
-               investigation or a decision, which changes no code, closes its
-               verification block another way and takes none, as on Codex.
-               The gate does not check it: the gate knows no entry kind, so it
-               cannot tell an implementation from a decision that also carries
-               a verification block, and the parts of that block that bind,
-               the Run:/Expected: pairs and the fix ceiling, are already
-               refused when missing. `craft-handoff.js` is its only source,
-               and its tests pin where it goes and where it does not.
-               Codex keeps its own wording: its verification scope follows
-               OpenAI's guidance, and these pages are Claude model guidance.
-     codex sources, checked 2026-09-06:
-               https://learn.chatgpt.com/guides/best-practices
-               https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide
-               https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra.md#prompting-best-practices
-               https://developers.openai.com/api/docs/guides/reasoning-best-practices#how-to-prompt-reasoning-models-effectively -->
+<!-- foreman:practices lastmod:2026-12-05
+     claude sources: best-practices, sub-agents, structured-outputs, claude-prompting-best-practices, prompting-claude-{opus,sonnet,haiku}-5-5
+     codex sources: codex_prompting_guide, gpt-6-astra prompting-best-practices, reasoning-best-practices -->
 
-The handed-off session — whether run here in this session, by a background
-agent, or copy-pasted elsewhere — has **zero memory** of this conversation.
-Fill every required section. A self-contained prompt is not optional — it is
-the only way the handed-off work can act correctly.
-
-This file is the canonical source scripts read at run time:
-`check-prompt.js` and `craft-handoff.js` both parse the fixed blocks
-below, so there is exactly one copy of every guardrail.
-`foreman:roadmap`'s pick branch and `foreman:craft-prompt` call
-`craft-handoff.js` and relay what it returns rather than assembling those
-blocks themselves. One exception: both flows read the "Checkpointing a
-task-split run" section here directly, at their Deliver step, because no
-script assembles that protocol.
-
-**One template, three hosts.** Foreman runs in Claude Code, Codex and
-Antigravity. A few fixed blocks follow each vendor's own prompting guidance,
-so they appear once per host inside the template, tagged `host="claude"` or
-`host="codex"`:
-`codex_runtime` (Codex only), `truth_grounding`, `scope_discipline`, `tone`,
-the closing paragraph (`closing`), `plan`, the autonomy paragraph
-(`autonomy`), the verification-scope paragraph (`verification_scope`), the
-stop-and-report paragraph (`stop_and_report`, Claude Code only) and the
-coordinator paragraph (`coordinator`, Claude Code only).
-`craft-handoff.js` emits the variant for the host its `host` input
-names — or the host it detects when none is given — and `check-prompt.js
---host` holds a prompt to that same variant. An assembled prompt carries the
-plain tag, never the `host` or `stage` attribute, and never the `closing`,
-`autonomy`, `verification_scope`, `stop_and_report` or `coordinator`
-wrappers. Every untagged
-block is shared by every host. A Claude Code Workflow stage sent to a
-background `Agent` takes the `stage="workflow-agent"` variants of
-`truth_grounding`, `scope_discipline`, `closing`, `plan` and
-`stop_and_report`, the
-`coordinator` paragraph and its
-own autonomy paragraph, because the Workflow that launched it owns the
-roadmap entry.
-Antigravity has no variant of its own: `craft-handoff.js` and
-`check-prompt.js --host antigravity` both give it the Codex variant of every
-tagged block, and the Codex path form below. Its delivery uses Antigravity's
-own tools, which
-[the Codex and Antigravity runtime](skills/foreman/runtime-codex.md) names.
+The handed-off session has **zero memory** of this conversation. This file is
+the canonical source `craft-handoff.js` and `check-prompt.js` read at run time
+for every fixed block (`host="claude"` or `host="codex"`; Antigravity takes the
+Codex form). Skills call `craft-handoff.js` rather than assembling blocks by
+hand; `scripts/task.js start <id>` and `finish <id> [--repo <dir>]` own entry
+bookkeeping and commit boundaries.
 
 ---
 
 ## Template
 
-**Craft-time environment check (do this now, once, while assembling — not
-an instruction for the spawned session to act on later).** The commands below
-write this plugin's root as `${CLAUDE_PLUGIN_ROOT}`. This file is read as-is
-on every host; in Codex and Antigravity, which never substitute that
-variable, use the installed plugin root — the directory that holds `skills/`
-and `scripts/`.
-
-0. **One mechanical call covers persona and omissions.** Run `node
-   ${CLAUDE_PLUGIN_ROOT}/scripts/render-sections.js`
-   — always (it resolves the project root from `FOREMAN_PROJECT_DIR`, then
-   `CODEX_CWD`, then `CLAUDE_PROJECT_DIR`, then cwd, and fails soft to
-   defaults when no `.foreman/config.json` exists). One JSON
-   object: `{"usePersona": bool, "omit": [...],
-   "requireVerification": bool, "warnings": [...]}`.
-   All of it is project **declaration** — foreman never inspects
-   which style plugins or model the operator runs.
-   - `usePersona` — default `true` when missing/unparseable. Controls only
-     the opening of `task_context` below: persona sentence vs domain
-     framing.
-   - `omit` — the config's validated `omitSections` (only `tone`/
-     `example`/`background`/`output_format` are ever valid; guardrail tags
-     can't appear). Drop each listed block from the assembled prompt — a
-     project-level omit beats a per-prompt selection. One
-     destination-scoped exception: an omitted `tone` STAYS when the chosen
-     destination is a background agent. In Claude Code, output styles
-     govern only main-loop sessions (a pasted interactive session, or an
-     `Execute here` run), never a background agent's, so the omission's
-     premise fails there; the kept default still self-yields if a style does
-     govern. In Codex, the delegated subagent reports to a coordinator, which
-     needs that reporting contract. The other three tags have no destination
-     dependence.
-   - `requireVerification` — boolean (default `true` when missing or
-     unparseable). Read by `foreman:roadmap`'s embedded entry paragraph
-     (its "Acceptance hold" note): with it `true`, a close that earned
-     `done` records `awaiting_acceptance` for the user to confirm. The
-     template itself does nothing with it.
-   - `warnings` — surface briefly to the user (skipped entries from a
-     malformed config); never blocks assembly.
-
-0b. **Resolve the touched files into a symbol map and preflight the task.**
-   In the same craft-time slot, run `node
-   ${CLAUDE_PLUGIN_ROOT}/scripts/resolve-symbols.js --touches
-   <comma-separated paths>` (or pipe `{"touches":[...],"what":"...",
-   "verify":"..."}` on stdin, which also fills `unresolved` and
-   `verification`). One JSON object: `{"ok": true, "files": [{"path",
-   "missing"?, "directory"?, "unsupported"?, "outside_project"?,
-   "unreadable"?, "truncated"?, "lastChanged"?, "symbols":
-   [{"name", "line"}]}], "unresolved": [...], "references": [{"helper",
-   "files": [...]}], "verification"?: {"command", "resolves", "via"},
-   "warnings": [...]}`. Skip the call only when no file paths are known yet.
-   Every field below is a fact replacing an inference the session would
-   otherwise make — none of it narrows `truth_grounding`, which still
-   governs at run time.
-   - `files[].symbols` — feed these into `relevant_files` below: cite the
-     symbol names that matter in each file, so the handed-off session
-     doesn't re-derive them. Cite the ones this task touches, not the
-     file's whole surface — a long module resolves to hundreds of names,
-     and the few that matter drown in the rest. `craft-handoff.js` does
-     this itself: names the entry's own prose already uses lead, the list
-     is capped, and the cut tail is stated with its count rather than
-     silently dropped. Extraction is a column-0 regex, not a parser, so it
-     narrows the search and never replaces `truth_grounding`. A file over
-     1 MiB carries `truncated`: its symbols and imports come from its first
-     1 MiB only, and its warning says so.
-   - `missing` — nothing is at that path. Two readings, and the payload
-     cannot tell them apart: this task is the one that creates the file,
-     or the entry's `planned_touches` went stale. Leave it when the task
-     creates it — the marker in `relevant_files` says so in both branches,
-     so the destination is not misled either way. Fix or drop it when it
-     is stale, before delivering. `check-prompt.js` warns on the marker
-     and does not refuse it.
-   - `directory` — the path is a directory, so nothing under it is
-     read: it carries no symbols and no warning, `relevant_files` lists
-     its path alone, and a name defined only inside it stays in
-     `unresolved`. Expected when `planned_touches` names an area rather
-     than files; name the files instead when you already know which
-     ones the task touches.
-   - `unsupported` — Foreman has no definition patterns for this file
-     type (anything but JavaScript, TypeScript, Python and Kotlin, so
-     Markdown and JSON, but also Go, Rust or Java source): it carries
-     no symbols and `relevant_files` lists its path alone. Its text is
-     still searched for `unresolved` names as plain text, and its
-     warning says how far: whole, its first 1 MiB only, or not at all
-     when it is binary. A file that could not be read carries
-     `unreadable` as well, and its warning is that marker's. Cite what
-     the task changes in it yourself.
-   - `outside_project` — the path resolves outside the project root, so it
-     was not read, and it can never be a file this task writes. Fix or
-     drop it before delivering — a roadmap path pointing outside the repo
-     is never followed. `check-prompt.js` refuses a prompt that still
-     carries this marker, so this one is a gate, not a reminder.
-   - `unreadable` — the file exists but reading or scanning it failed,
-     so it carries no symbols, `relevant_files` lists its path alone,
-     and a name found only in it stays in `unresolved`. Its warning says
-     it was skipped; read it yourself before citing anything from it.
-   - `unresolved` — identifier-shaped names in the task's own description
-     that match no symbol in any touched file, no name a touched code
-     file defines inside a body (an object key, a method, a member
-     assignment, a shorthand or destructured name), nor any whole word
-     in a touched file with no definition patterns (Markdown, JSON). Each
-     file is read up to its first 1 MiB only, and a file with no definition
-     patterns that has a NUL byte in that part is binary and not searched
-     at all, so a name that appears only past the cut or only in a binary
-     stays listed; the file's warning says when either applies. Treat each
-     as a name defined outside the touched files, an invented API or an
-     un-caught rename, and resolve it before assembly.
-   <!-- [Foreman: 109] -->
-   - `verification` — present only when a `verify` command was passed;
-     pass the command gathered for the verification block, once it is
-     known. `resolves: false` means nothing here answers to that command
-     (no such `package.json` script, no `gradlew`, nothing by that name on
-     `PATH`), so fix the command before delivering — a prompt naming a
-     command that cannot run wastes the whole session. `via` names what it
-     resolved through, and a leading `cd <dir> &&` is honored, which is how
-     a submodule's suite gets named from the repo root. Only commands go to
-     this preflight — a human review action never does.
-   - `references` — other files that already import a helper the touched
-     files import. Cite one as `relevant_files`' `Pattern:` line: a named
-     analogue in this codebase beats a bullet telling the session to follow
-     existing conventions. `craft-handoff.js` writes that line itself and
-     names the shared import on it — the evidence, so the session can judge
-     whether the file is an analogue — rather than an instruction to build
-     the same way. Empty is normal and means nothing to cite.
-   - `files[].lastChanged` — the file's last-changed date from git, absent
-     outside a repo. A touched file that moved since the entry was written
-     is where this prompt's claims are most likely to have aged, so weigh
-     it when deciding how much of the entry's `what` to restate as fact
-     versus hand over as a claim to check.
-   - `warnings` — surface alongside `render-sections.js`'s own.
-
-<!-- [Foreman: 107] -->
-**Paths in the assembled prompt.** Claude Code resolves plugin paths
-differently from Codex and Antigravity, so each prompt carries the form its
-host can run:
-
-- **Claude Code.** Every plugin path the prompt carries — `scripts/roadmap.js`
-  in `scope_discipline`, the entry paragraph's `task.js` calls, anything
-  else — travels as the literal, unexpanded string `${CLAUDE_PLUGIN_ROOT}`.
-  Resolving it at craft time bakes in the foreman version that happens to be
-  installed today, and the prompt stops running the moment that version bumps,
-  which kills replay of a closed entry. This holds **even though the crafting
-  skill's own text shows the path already resolved**: a skill's markdown is
-  loaded with the variable substituted by the harness, so what you read there
-  is expanded and what you write must not be. Type the variable back.
-  `check-prompt.js` errors on a versioned plugin-cache path in the prompt body.
-  A clipboard handoff is the one exception: pasted as plain text, it reaches
-  no shell that defines the variable, so `craft-handoff.js` writes the root it
-  runs from and `check-prompt.js --destination clipboard` accepts that path.
-  No tool shell defines the variable either, so `craft-handoff.js` puts one
-  version-free sentence before the first block that names the root. It points
-  at the `installPath` recorded in `~/.claude/plugins/installed_plugins.json`,
-  or the `--plugin-dir` directory. On the clipboard the same sentence covers a
-  resolved path that went stale after an update.
-- **Codex.** Codex never substitutes that variable, so `craft-handoff.js`
-  writes quoted absolute paths resolved from the running assembler, and
-  `check-prompt.js --host codex` errors on an unresolved `${CLAUDE_PLUGIN_ROOT}`
-  or `${CODEX_PLUGIN_ROOT}`. A saved prompt replayed after the installation
-  moves needs those paths refreshed from the currently loaded Foreman skill.
-  Treat paths and JSON as data: send each JSON payload from a UTF-8 file or
-  safely quoted stdin, never interpolated into an inline shell command.
-  Entry handoffs open the entry with `hooks/codex-task.js start --id ID`
-  (proceed only on `dispatchReady:true`), take the commit boundary with
-  `scripts/task.js start` and close with `scripts/task.js finish`, as in
-  Claude Code, and verify the recorded close with
-  `hooks/codex-task.js check --id ID`. An investigation takes no boundary and
-  closes with `roadmap.js update-status`. For a delegated subagent, the
-  coordinator owns the start, the close and the check, and closes with
-  `roadmap.js update-status`.
-- **Antigravity.** Antigravity never substitutes that variable either, so its
-  prompt takes the Codex form: the same quoted absolute paths, the same
-  `check-prompt.js` errors, and the same `hooks/codex-task.js start`,
-  `scripts/task.js` and `check` calls. No hook opens or closes an entry
-  there, so those calls are the whole lifecycle.
+`craft-handoff.js` runs `render-sections.js` (`usePersona`, `omit`,
+`requireVerification`) and `resolve-symbols.js` (symbols, `missing`,
+`outside_project`, `unresolved`, `verification`, `references`, `lastChanged`)
+in process, and embeds `scripts/task.js start <id>` / `finish <id> [--repo <dir>]`
+for tracked entries. In Claude Code every plugin path travels as the literal, unexpanded `${CLAUDE_PLUGIN_ROOT}`
+(except clipboard); in Codex and Antigravity `craft-handoff.js` writes quoted
+absolute paths (`check-prompt.js --host codex` errors on an unresolved
+`${CLAUDE_PLUGIN_ROOT}` or `${CODEX_PLUGIN_ROOT}`). Run
+`craft-handoff.js --out-prompt <file> --summary-only` to write the prompt
+without flooding context.
 
 ```xml
 <codex_runtime host="codex">
@@ -884,135 +582,27 @@ A block a standard prompt does keep is still held to the template verbatim —
 
 ---
 
-## Checklist (verify before handoff)
+## Checklist and mechanical gate
 
-- [ ] the profile was decided from the mechanical signals above, before
-      assembly, and never said out loud — every item below applies to a
-      `reinforced` handoff; a `standard` one keeps only the blocks the
-      "Handoff profiles" section lists
-- [ ] every host-tagged block is the variant for the host that will run the
-      prompt, carried as a plain tag — `craft-handoff.js` picks it from its
-      `host` input or detects it
-- [ ] `task_context` names a specific role (domain framing when
-      `usePersona` was `false`) and a concrete one-sentence "done" state
-- [ ] `truth_grounding` present, unmodified — every handoff carries it
-- [ ] `scope_discipline` present, unmodified — every handoff carries it
-- [ ] the no-invention line ("a finding to report, not a gap to fill")
-      sits outside `<background>`, so it survives an `omit`ted background,
-      and the verification block's bounded fix loop ("after two failed fix
-      attempts") replaced the old open-ended "iterate until it passes" —
-      both are fixed text, never reworded per task
-- [ ] `render-sections.js` ran once at craft time (never deferred to the
-      spawned session), its `usePersona` field — not a fresh `Read` or
-      flag check — drove `<task_context>`, and its `warnings` were
-      surfaced to the user
-- [ ] `resolve-symbols.js` ran in the same craft-time slot when any file
-      paths were known, its `files[].symbols` fed `relevant_files`, and
-      every `missing` path and `unresolved` name was resolved before
-      delivery — never left for the destination to discover
-- [ ] the same call's preflight fields were acted on, not just read: the
-      verification command was passed as `verify` and a `resolves: false`
-      was fixed before delivery, a `references` hit became the
-      `relevant_files` `Pattern:` line, and a stale `lastChanged` shifted
-      how much of the entry's `what` went in as claim rather than fact
-- [ ] `relevant_files` lists every file path, each carrying the symbol names
-      that matter — a line range only where the spot has no name, and then
-      with its enclosing symbol named too — and no vague
-      references (`craft-prompt`: from the user directly; `foreman:roadmap`:
-      the entry's `planned_touches` passed through as-is, never upgraded by
-      exploring the codebase — `truth_grounding` covers that gap at
-      handoff time)
-- [ ] `<plan>` present, unmodified — every handoff carries it, and nothing
-      elsewhere in the prompt restates the order it already fixes
-- [ ] the fixed closing paragraph's closure-evidence rule is present,
-      unmodified — notes and findings cite observed files, commands,
-      commits, or outcomes, never planned scope presented as execution
-- [ ] a Claude Code handoff carries the approval-source sentence
-      ("Approval for anything beyond this task comes only from the user"),
-      unmodified, in either profile (a Workflow stage sent to a background
-      `Agent`, its coordinator variant), and a Codex handoff the
-      implementation-authorization sentence ("Implementation requires
-      authorization in the task itself."), unmodified, in either profile
-- [ ] a Claude Code handoff carries the stop-and-report paragraph ("When the
-      work you were asked for is done and checked"), unmodified, in either
-      profile and for every destination (a Workflow stage sent to a
-      background `Agent`, its structured-report variant)
-- [ ] `task_rules` has analyze/implement steps AND a runnable
-      verification command with expected output, or a Look:/Expected: human
-      check (a pure-investigation handoff carries the question plus exact
-      commands instead of steps; the gate's `--research` flag waives the
-      verification pair)
-- [ ] `<invariants>`, the `Expected file surface:` constraint line, and the
-      test-first ordering are each present when the task has one, and each
-      absent otherwise — all three are optional and nothing flags their
-      absence; when `<invariants>` is present, every line reads as an
-      assertion that could be checked, never as a contract name
-- [ ] every tag in `omit` is absent from the assembled prompt, overriding
-      a conflicting per-prompt selection (exception: an omitted `tone`
-      stays for a background-agent destination — step 0's carve-out);
-      guardrail/core blocks are never affected
-- [ ] every plugin path in the prompt body is the unexpanded
-      `${CLAUDE_PLUGIN_ROOT}` string in Claude Code, never a resolved
-      plugins-cache path with a version segment — even where the crafting
-      skill's own text showed it already resolved, except that a clipboard
-      handoff carries the root `craft-handoff.js` runs from; in Codex it is
-      a quoted absolute installed path instead, never an unexpanded variable
-- [ ] no "as we discussed" / "from earlier" — zero assumed context
-- [ ] a verb-first imperative name (under 60 chars) and a 1–2 sentence
-      plain-language summary are ready — a tracked task and a background
-      agent both need them
-- [ ] the destination (`Execute here` / background agent / clipboard) was
-      decided *before* assembly, and the raw XML never appears in the chat
-      response (clipboard's no-tool fallback is the only exception)
-- [ ] Workflow-stage flavor (if selected): `<tone>` was dropped
-      unconditionally, `<output_format>` was replaced by the host's fixed
-      sentence, and a JSON Schema artifact was assembled and travels with
-      the prompt to the destination; in Claude Code, a stage sent to a
-      background agent carries the coordinator paragraph instead of the
-      entry paragraph and never tells the worker to ask and end the turn
+`craft-handoff.js` enforces the mechanical contract in process via
+`check-prompt.js` (canonical blocks, host paths, omit compliance, no
+placeholders or hidden characters, verification present) and returns
+`{ok, gate, warnings}`. Fix every `gate.errors` entry before delivery; never
+deliver a rejected prompt, and surface non-empty `warnings`. Before calling
+`craft-handoff.js`, confirm only the judgment items a script cannot check:
 
-## Mechanical gate (REQUIRED, after the checklist)
+- [ ] `task_context` names a specific role and a concrete, checkable "done" goal
+- [ ] `relevant_files` lists every file path, each carrying the symbol names that matter (no vague references)
+- [ ] `task_rules` carries concrete steps (or investigation `question`) and runnable `Run:`/`Expected:` or human `Look:`/`Expected:` checks
+- [ ] every plugin path in the prompt body is the unexpanded `${CLAUDE_PLUGIN_ROOT}` in Claude Code (except clipboard); in Codex it is a quoted absolute installed path instead, never an unexpanded variable
+- [ ] Zero assumed conversation context ("as we discussed", "from earlier")
+- [ ] Destination (`task` / `agent` / `clipboard`) was chosen before assembly, and raw XML is never pasted into chat
 
-The checklist items a script can verify, verified by a script.
-`craft-handoff.js` runs this gate in process and returns `{ok, prompt,
-profile, signals, tasks?, gate, warnings}`: handle every `{error, fix,
-example}` in `gate.errors` and rerun, and never dispatch a rejected prompt.
-To check a prompt on its own, write it to a temp file (the clipboard delivery
-path needs that file anyway), then run:
+Standalone gate command:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/check-prompt.js <file> --destination <task|agent|clipboard> --profile <standard|reinforced> --host <claude|codex|antigravity>
+node ${CLAUDE_PLUGIN_ROOT}/scripts/check-prompt.js <file> --destination <task|agent|clipboard> --profile <standard|reinforced> --host <claude|codex|antigravity> [--entry <id>] [--resume] [--research] [--workflow-stage]
 ```
-
-- `--host` — the host that will run the prompt. It picks the canonical
-  variant of every host-tagged block and the host's plugin-path rule.
-  Without it the checker detects the host it runs in.
-- `--profile` — the profile chosen above. Omitting it makes the checker read
-  the profile off the prompt (the full guardrail blocks mean `reinforced`),
-  which is what keeps every prompt written before profiles existed valid;
-  pass it explicitly so a standard prompt that accidentally kept a guardrail
-  block is still checked as standard. The result echoes back `profile`.
-- `--destination` — `task` for `Execute here` in any of its execution
-  modes, `agent` for a background agent, `clipboard` for copy. This is how
-  the checker knows whether an omitted `tone` must stay (agent) or go.
-- `--entry <id>` — add for a `foreman:roadmap` pick, so the embedded
-  entry paragraph is verified too; add `--resume` when the pick resumed
-  an `in_progress` entry.
-- `--research` — add for a pure-investigation task with no verification
-  command.
-- `--workflow-stage` — add when the Workflow-stage flavor was selected.
-
-`{"ok":true}` is the gate: fix every error and re-run until it passes —
-never deliver a prompt the checker rejected. Surface its `warnings`
-alongside the delivery message. The checker validates structure (guardrail
-blocks verbatim, no unfilled placeholders, no invisible characters, omit
-compliance, verification present); it can't judge content quality — the
-checklist above still applies to what the fields actually say. In Claude
-Code, outside the clipboard, one of its errors fires on a resolved plugins-cache path with a
-version segment — the fix is always to type `${CLAUDE_PLUGIN_ROOT}` back in
-place of it, never to strip the command. In Codex the matching error fires
-on an unexpanded variable, and the fix is the installed path
-`craft-handoff.js` resolves.
 
 ## Delivery mechanics
 
@@ -1295,25 +885,18 @@ explicitly authorized decision artifact.
   `no_baseline`, `index_has_other_changes` or `head_moved_since_baseline`,
   or `git_status_unavailable` when git could not list the index.
 <!-- [Foreman: 410] -->
-- **An entry whose planned files all sit inside one submodule closes
-  there.** `craft-handoff.js` and `task.js` read the submodule paths from
-  `.gitmodules`. The close is a commit inside the submodule, with
-  `Foreman: <id>` as the final line, followed by `update-status` with that
-  commit's sha, both made by `task.js finish`; `task.js start` takes the
-  boundary inside the submodule too. `roadmap.js` resolves the sha in
-  the submodule and records its files with the submodule prefix. A staged
-  close at the project root would only see the gitlink, and
-  `safe-commit.js finish` refuses to stage a gitlink unless `expected`
-  names that exact path.
+- **Submodules, worktrees, and `--repo <dir>`.** `craft-handoff.js` and
+  `task.js` auto-detect a `.gitmodules` submodule when all planned files sit in
+  one, or target any nested repo/worktree passed via `--repo <dir>`. `task.js
+  start <id> [--repo <dir>]` takes the boundary there and `task.js finish <id>
+  [--repo <dir>]` commits with `Foreman: <id>`, then records the sha via
+  `roadmap.js update-status --repo <dir>` so trailer checks and
+  `observed_touches` resolve in that repo.
 <!-- [Foreman: 469] -->
-- **A project that git-ignores `ROADMAP.jsonl` commits before it closes.**
-  The roadmap cannot ride in the commit, so a staged close there would
-  stage nothing and only warn. `git check-ignore` decides, asked by
-  `task.js finish` on every host, and by `craft-handoff.js` for the Codex
-  paragraph's wording. The close commits the task's files with
-  `Foreman: <id>` as the final line, followed by `update-status` with that
-  commit's sha. The recorded sha is the evidence `doctor` counts. A project
-  that tracks its roadmap keeps the staged close.
+- **Git-ignored `ROADMAP.jsonl`.** `task.js finish` detects ignored roadmaps
+  via `git check-ignore`, commits the task's files with `Foreman: <id>` first,
+  then records the sha with `update-status`. Tracked root roadmaps keep the
+  staged close.
 - **After the last task, `onFinish` decides the branch's fate** — only if
   this run created the branch. When the run checkpointed on a pre-existing
   branch, or `branch` is `false`, skip this step entirely. `"ask"` (the

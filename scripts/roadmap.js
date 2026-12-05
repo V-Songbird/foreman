@@ -1018,8 +1018,8 @@ function submodulePaths(root) {
 // Foreman commit resolves it in the same places rather than assuming the root.
 // Fail-soft throughout: a missing git binary, a non-git project, or an unknown
 // sha all just mean no derived paths.
-function gitFilesIn(root, args, keep) {
-  return filesFromGit(root, args, keep);
+function gitFilesIn(root, args, keep, repo) {
+  return filesFromGit(root, args, keep, repo);
 }
 
 // [Foreman: 869] Foreman's own records are never task footprint, whether a
@@ -1028,18 +1028,19 @@ function isTaskFootprint(file) {
   return Boolean(file) && file !== "ROADMAP.jsonl";
 }
 
-function filesTouchedByCommit(root, sha) {
-  return gitFilesIn(root, ["show", "--pretty=format:", "--name-only", "--relative", sha], isTaskFootprint);
+function filesTouchedByCommit(root, sha, repo) {
+  return gitFilesIn(root, ["show", "--pretty=format:", "--name-only", "--relative", sha], isTaskFootprint, repo);
 }
 
 // [Foreman: 569] The message of a commit a close records, read in the repo
-// that holds it, root or submodule. null when git cannot find the commit or
-// is missing, so such a close goes through as before.
-function commitMessageFor(root, sha) {
-  const where = resolveSha(root, sha);
+// that holds it, root, explicit --repo, or submodule. null when git cannot find
+// the commit or is missing, so such a close goes through as before.
+function commitMessageFor(root, sha, repo) {
+  const where = resolveSha(root, sha, repo);
   if (!where.exists) return null;
   try {
-    return runGit(where.in_submodule ? path.join(root, where.in_submodule) : root, ["log", "-1", "--format=%B", where.full], {
+    const cwd = where.repo_cwd || (where.in_submodule ? path.join(root, where.in_submodule) : root);
+    return runGit(cwd, ["log", "-1", "--format=%B", where.full], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       timeout: 30000,
@@ -1053,8 +1054,8 @@ function commitMessageFor(root, sha) {
 // landed commit, so a close can derive touches BEFORE the commit exists
 // and ride inside it. Same fail-soft contract. ROADMAP.jsonl itself is
 // dropped — the close is about to stage it, and it isn't task footprint.
-function filesStagedIn(root) {
-  return gitFilesIn(root, ["diff", "--cached", "--name-only", "--relative"], isTaskFootprint);
+function filesStagedIn(root, repo) {
+  return gitFilesIn(root, ["diff", "--cached", "--name-only", "--relative"], isTaskFootprint, repo);
 }
 
 // [Foreman: 110]
@@ -1328,10 +1329,13 @@ function soleHolder(entries, id, label) {
   return holders[0];
 }
 
-function cmdUpdateStatus(root, payload) {
-  refuseCredentials("update-status", payload, ["notes", "add_touches", "doc", "model", "wave", "verify"]);
-  refuseHiddenCharacters("update-status", payload, ["notes", "doc", "wave", "verify"]);
-  return withRoadmapLock(root, () => cmdUpdateStatusUnlocked(root, payload));
+function cmdUpdateStatus(root, payload, flags) {
+  const merged = flags && flags.repo && (!payload || payload.repo === undefined)
+    ? { ...(payload || {}), repo: flags.repo }
+    : payload;
+  refuseCredentials("update-status", merged, ["notes", "add_touches", "doc", "model", "wave", "verify"]);
+  refuseHiddenCharacters("update-status", merged, ["notes", "doc", "wave", "verify"]);
+  return withRoadmapLock(root, () => cmdUpdateStatusUnlocked(root, merged));
 }
 
 // A `lesson` field, which older handoffs ask a close to carry, is read by
@@ -1343,6 +1347,7 @@ function cmdUpdateStatusUnlocked(root, payload, tx) {
     status,
     commit,
     staged,
+    repo,
     notes,
     add_touches,
     doc,
@@ -1355,6 +1360,9 @@ function cmdUpdateStatusUnlocked(root, payload, tx) {
     expected_status,
     require_ready,
   } = payload || {};
+  if (repo !== undefined && (typeof repo !== "string" || !repo.trim())) {
+    throw new Error("repo must be a non-empty directory path");
+  }
   if (tx && staged) {
     throw new Error("staged:true is not supported inside batch; call update-status directly for a staged close");
   }
@@ -1450,7 +1458,7 @@ function cmdUpdateStatusUnlocked(root, payload, tx) {
   // takes a recorded sha back out, so the close is refused before any write.
   // A commit with no trailer, or one git cannot read, is accepted.
   if (commit) {
-    const named = trailerIdsIn(commitMessageFor(root, commit));
+    const named = trailerIdsIn(commitMessageFor(root, commit, repo));
     if (named.length && !named.includes(String(id))) {
       throw new Error(
         `commit ${commit} carries the trailer "Foreman: ${named.join(", ")}", not ${id} — record the commit whose message ends "${commitTrailerFor(id)}"`
@@ -1491,9 +1499,9 @@ function cmdUpdateStatusUnlocked(root, payload, tx) {
   // forecast and stays exactly as its author left it, which is what makes the
   // drift below (and every collision check) mean something.
   const derivedTouches = commit
-    ? filesTouchedByCommit(root, commit)
+    ? filesTouchedByCommit(root, commit, repo)
     : staged
-      ? filesStagedIn(root)
+      ? filesStagedIn(root, repo)
       : [];
   // [Foreman: 110] The prediction, as stored before this call. Nothing folds
   // into it any more, but it is still read before the write so the drift
@@ -2006,7 +2014,7 @@ function cmdList(root, filters) {
     filtered = filtered.map((e) => ({
       ...e,
       depends_on_docs: dependencyDocs(e, byId, resolve),
-      ...(reportsEvidence(e) ? { commit_evidence: evidenceSummary(root, e) } : {}),
+      ...(reportsEvidence(e) ? { commit_evidence: evidenceSummary(root, e, filters.repo) } : {}),
     }));
   }
   return { entries: filtered };
@@ -2028,7 +2036,7 @@ function cmdShow(root, flags) {
       entry: {
         ...activeHit,
         depends_on_docs: dependencyDocs(activeHit, byId, resolve),
-        ...(reportsEvidence(activeHit) ? { commit_evidence: evidenceSummary(root, activeHit) } : {}),
+        ...(reportsEvidence(activeHit) ? { commit_evidence: evidenceSummary(root, activeHit, flags.repo) } : {}),
       },
       archived: false,
     };
@@ -2042,7 +2050,7 @@ function cmdShow(root, flags) {
       entry: {
         ...archivedHit,
         depends_on_docs: dependencyDocs(archivedHit, byId, resolve),
-        ...(reportsEvidence(archivedHit) ? { commit_evidence: evidenceSummary(root, archivedHit) } : {}),
+        ...(reportsEvidence(archivedHit) ? { commit_evidence: evidenceSummary(root, archivedHit, flags.repo) } : {}),
       },
       archived: true,
     };
@@ -3450,7 +3458,9 @@ naming the field, each line and code point.
                     an exact existing title returns that entry with
                     deduped:true; intentional separate tasks need distinct
                     titles so every add remains safe to replay
-  update-status     stdin JSON: {id, status, commit?, staged?, notes?, add_touches?, doc?, kind?, model?, effort?, expected_status?, require_ready?}
+  update-status     flag: --input <file>   (optional; otherwise reads stdin JSON)
+                    flag: --repo <dir>     (optional: resolve commit trailer/touches in another repo or worktree)
+                    stdin JSON: {id, status, commit?, staged?, repo?, notes?, add_touches?, doc?, kind?, priority?, wave?, verify?, model?, effort?, expected_status?, require_ready?}
                     status: "planned" | "in_progress" | "awaiting_acceptance" | "deferred" | "done" | "dropped" | "rejected"
                     "awaiting_acceptance" = implemented AND checked, waiting
                     only on the user's yes; open everywhere (does not satisfy
@@ -3627,6 +3637,7 @@ naming the field, each line and code point.
                     whose non-shared planned_touches overlap neither in-progress
                     work nor each other. Returns {picked, skipped, total_unblocked, in_progress}
   show              argument: <id>
+                    flag: --repo <dir>   (optional: resolve commit_evidence in another repo or worktree)
                     point lookup for one entry across ROADMAP.jsonl and
                     .foreman/archive.jsonl; returns {entry, archived:boolean}
                     with depends_on_docs and commit_evidence like list --ids
@@ -3655,6 +3666,7 @@ naming the field, each line and code point.
                     flag: --archived   (optional: read .foreman/archive.jsonl
                     instead of ROADMAP.jsonl -- same filter semantics;
                     without it every view is active-only)
+                    flag: --repo <dir>   (optional: resolve commit_evidence in another repo or worktree)
   next-candidates   flag: --limit N   (optional, default 3; a whole number of 1 or more)
                     flag: --menu   (optional: compact choice rows only;
                     fetch the selected entry with list --ids <id>)
@@ -3829,7 +3841,7 @@ EOF
 // scripts/runtime.js parseFlags owns the flag syntax.
 const SUBCOMMAND_FLAGS = {
   add: { input: "value" },
-  "update-status": { input: "value" },
+  "update-status": { input: "value", repo: "value" },
   annotate: { input: "value" },
   "update-deps": { input: "value" },
   correct: { input: "value" },
@@ -3838,9 +3850,9 @@ const SUBCOMMAND_FLAGS = {
   restore: { input: "value" },
   batch: { input: "value" },
   "pick-batch": { max: "value", shared: "list", wave: "value", skip: "list" },
-  show: {},
+  show: { repo: "value" },
   search: { query: "value", file: "value", status: "list", wave: "value", "include-archive": "switch", limit: "value" },
-  list: { status: "list", ids: "list", summary: "switch", stats: "switch", archived: "switch" },
+  list: { status: "list", ids: "list", summary: "switch", stats: "switch", archived: "switch", repo: "value" },
   "next-candidates": { limit: "value", menu: "switch", hint: "value" },
   step: {
     hint: "value",
@@ -3896,7 +3908,7 @@ function main() {
       result = cmdAdd(root, readPayloadJSON(flags));
       break;
     case "update-status":
-      result = cmdUpdateStatus(root, readPayloadJSON(flags));
+      result = cmdUpdateStatus(root, readPayloadJSON(flags), flags);
       break;
     case "annotate":
       result = cmdAnnotate(root, readPayloadJSON(flags));

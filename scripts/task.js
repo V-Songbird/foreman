@@ -35,7 +35,9 @@ const {
   isValidId,
   normalizedTouch,
   submodulePaths,
+  readPayloadJSON,
 } = require("./roadmap");
+const { repoScopeFor } = require("./commit-evidence");
 const { beginUnit, finishUnit, attestCommit, isOwned, git, gitFailureCause, stagedSince, CLOSE_BOOKKEEPING, ROADMAP_FILE } = require("./safe-commit");
 const { render } = require("./render-sections");
 const { record: recordTrial } = require("./trial-log");
@@ -102,15 +104,44 @@ function holder(root, id, sub) {
 // quoting of a name starts with `=`.
 function carriedFlags(flags) {
   const name = flags.orchestrator ? quoteArg(flags.orchestrator, "=") : "";
+  const repo = flags.repo ? quoteArg(flags.repo, "=") : "";
   return [
     flags.investigation ? " --investigation" : "",
     flags.agent ? " --agent" : "",
     name ? ` --orchestrator${name.startsWith("=") ? "" : " "}${name}` : "",
+    repo ? ` --repo${repo.startsWith("=") ? "" : " "}${repo}` : "",
   ].join("");
 }
 
 function finishCommand(id, flags, baseline) {
   return `${SELF} finish --id ${id}${baseline ? ` --baseline ${baseline}` : ""}${carriedFlags(flags)}`;
+}
+
+// Resolve the git working tree a task commits in: explicit --repo <dir> wins
+// (supporting nested repos, submodules, or isolated worktrees); otherwise the
+// submodule every planned file sits inside, or the project root itself.
+function targetRepo(root, entry, flags) {
+  if (flags && flags.repo) {
+    const scope = repoScopeFor(root, flags.repo);
+    const sameAsRoot = path.resolve(scope.cwd) === path.resolve(root);
+    return {
+      cwd: scope.cwd,
+      prefix: scope.prefix || null,
+      submodule: null,
+      repo: flags.repo,
+      separate: !sameAsRoot,
+      label: `repo ${flags.repo}`,
+    };
+  }
+  const sub = plannedSubmodule(root, entry.planned_touches);
+  return {
+    cwd: sub ? path.join(root, sub) : root,
+    prefix: sub,
+    submodule: sub,
+    repo: null,
+    separate: Boolean(sub),
+    label: sub ? `submodule ${sub}` : "project",
+  };
 }
 
 function cmdStart(root, flags) {
@@ -123,11 +154,11 @@ function cmdStart(root, flags) {
   }
   // An investigation stages and commits nothing, so it takes no boundary.
   if (flags.investigation) return { next: "work", then: finishCommand(id, flags) };
-  const sub = plannedSubmodule(root, entry.planned_touches);
-  const boundary = beginUnit(sub ? path.join(root, sub) : root);
+  const target = targetRepo(root, entry, flags);
+  const boundary = beginUnit(target.cwd);
   if (boundary.dirty) {
     recordTrial("commit_interrupted", { hook: "safe-commit", reason_class: "dirty_tree" }, { root });
-    const where = sub ? `submodule ${sub}` : "project";
+    const where = target.label;
     // [Foreman: 1112] Only a tree with changes is blamed on someone else's.
     const cause = {
       working_tree_has_changes: `The ${where} already holds changes that are not this task's`,
@@ -137,6 +168,7 @@ function cmdStart(root, flags) {
       next: "report_dirty",
       reason: boundary.reason,
       ...(boundary.cause ? { cause: boundary.cause } : {}),
+      ...(target.repo ? { repo: target.repo } : {}),
       say: `${cause}, so this run stages and commits nothing; the task's changes stay in the tree for you to commit.`,
       then: finishCommand(id, flags),
     };
@@ -144,7 +176,8 @@ function cmdStart(root, flags) {
   return {
     next: "work",
     baseline: boundary.baseline.head,
-    ...(sub ? { submodule: sub } : {}),
+    ...(target.submodule ? { submodule: target.submodule } : {}),
+    ...(target.repo ? { repo: target.repo } : {}),
     then: finishCommand(id, flags, boundary.baseline.head),
   };
 }
@@ -352,11 +385,13 @@ function cmdFinish(root, flags, payload) {
     return after();
   }
 
-  const sub = plannedSubmodule(root, entry.planned_touches);
-  const cwd = sub ? path.join(root, sub) : root;
-  const owned = sub ? files.map((file) => (normalizedTouch(file).startsWith(`${sub}/`) ? normalizedTouch(file).slice(sub.length + 1) : file)) : files;
+  const target = targetRepo(root, entry, flags);
+  const sub = target.submodule;
+  const cwd = target.cwd;
+  const prefix = target.prefix;
+  const owned = prefix ? files.map((file) => (normalizedTouch(file).startsWith(`${prefix}/`) ? normalizedTouch(file).slice(prefix.length + 1) : file)) : files;
   // The staged close: a tracked roadmap at the root rides in the task's commit.
-  const stagedClose = !sub && ignoredPaths(root, [ROADMAP_FILE]).length === 0;
+  const stagedClose = !target.separate && ignoredPaths(root, [ROADMAP_FILE]).length === 0;
   // [Foreman: 1078] Someone else's changes in the tree, seen at start (no
   // baseline) or staged in the index since: the close is recorded without
   // touching the index, so nothing of the task's lands in their pending
@@ -400,7 +435,7 @@ function cmdFinish(root, flags, payload) {
     const { ok, reason, ...details } = unit;
     return refusal(root, reason, {
       ...details,
-      fix: refusalFix(unit, sub),
+      fix: refusalFix(unit, target.repo || sub),
       ...(reason === "unexpected_files" ? { then: rerun(" --allow-unexpected") } : {}),
     });
   }
@@ -438,7 +473,12 @@ function cmdFinish(root, flags, payload) {
     }
     // An unreadable HEAD leaves no sha to record; the close keeps the files as
     // observed touches instead, as unstaged() does.
-    closed = cmdUpdateStatus(root, made.sha ? { ...close, commit: made.sha } : { ...close, add_touches: files });
+    closed = cmdUpdateStatus(
+      root,
+      made.sha
+        ? { ...close, commit: made.sha, ...(target.repo ? { repo: target.repo } : {}) }
+        : { ...close, add_touches: files }
+    );
   }
   const sha = made.sha;
   const landedWarnings = [...(closed.warnings || []), ...(made.warning ? [made.warning] : [])];
@@ -447,7 +487,8 @@ function cmdFinish(root, flags, payload) {
     return {
       ...after(),
       ...(sub ? { submodule: sub } : {}),
-      files: unit.files.map((file) => (sub ? `${sub}/${file}` : file)),
+      ...(target.repo ? { repo: target.repo } : {}),
+      files: unit.files.map((file) => (prefix ? `${prefix}/${file}` : file)),
       warnings: [...landedWarnings, `the commit landed, but git could not read HEAD: ${made.unreadable}; its sha is not recorded on the entry`],
     };
   }
@@ -462,30 +503,21 @@ function cmdFinish(root, flags, payload) {
     ...after(),
     commit: sha,
     ...(sub ? { submodule: sub } : {}),
-    files: unit.files.map((file) => (sub ? `${sub}/${file}` : file)),
+    ...(target.repo ? { repo: target.repo } : {}),
+    files: unit.files.map((file) => (prefix ? `${prefix}/${file}` : file)),
     ...(warnings.length ? { warnings } : {}),
   };
-}
-
-function readStdinJSON() {
-  let raw;
-  try {
-    raw = fs.readFileSync(0, "utf-8");
-  } catch {
-    raw = "";
-  }
-  return raw.trim() ? JSON.parse(raw) : {};
 }
 
 const USAGE = `task.js -- a handoff's entry bookkeeping, on every host. Each call prints
 one JSON line, {"ok":true,"next":"<code>",...}; act on next. Exit 1 on a
 usage error, with {"ok":false,"error":"..."}.
 
-  start   --id <id> [--investigation] [--agent] [--orchestrator <name>]
+  start   <id> | --id <id> [--repo <dir>] [--investigation] [--agent] [--orchestrator <name>]
           Marks a planned or deferred entry in_progress (one already
           in_progress stays as it is) and, without --investigation, takes
-          the commit boundary, inside the submodule when every planned file
-          sits in one.
+          the commit boundary, inside --repo when given or the submodule
+          when every planned file sits in one.
           next work: do the task; baseline is the boundary (none for an
             investigation).
           next report_dirty: no boundary, because the tree holds someone
@@ -493,15 +525,15 @@ usage error, with {"ok":false,"error":"..."}.
             tell the user say, do the work, and the close commits nothing.
           then: the finish command, with the boundary and these flags.
 
-  finish  --id <id> [--baseline <sha>] [--investigation] [--agent]
-          [--orchestrator <name>] [--allow-unexpected]
-          stdin JSON: {status, files?, message?, notes?, unverified?, model?, effort?}
+  finish  <id> | --id <id> [--baseline <sha>] [--repo <dir>] [--input <file>]
+          [--investigation] [--agent] [--orchestrator <name>] [--allow-unexpected]
+          stdin/file JSON: {status, files?, message?, notes?, unverified?, model?, effort?}
           status: done|dropped|rejected, what the work earned; done is
             recorded as awaiting_acceptance when requireVerification is on
             or an orchestrator accepts.
-          files: the files this task owns, from the project root; staged
-            alone, never git add -A. message: the commit message; the
-            "Foreman: <id>" trailer is added as its final line.
+          files: the files this task owns, from the project root (or relative
+            to --repo); staged alone, never git add -A. message: the commit
+            message; the "Foreman: <id>" trailer is added as its final line.
           unverified: checks only a person can settle, one annotate each.
           next ask_acceptance: question and options for the user; run an
             option's then, or do what its do says.
@@ -516,17 +548,17 @@ usage error, with {"ok":false,"error":"..."}.
 `;
 
 const SUBCOMMAND_FLAGS = {
-  start: { id: "value", investigation: "switch", agent: "switch", orchestrator: "value" },
-  finish: { id: "value", baseline: "value", investigation: "switch", agent: "switch", orchestrator: "value", "allow-unexpected": "switch" },
+  start: { id: "value", repo: "value", investigation: "switch", agent: "switch", orchestrator: "value" },
+  finish: { id: "value", baseline: "value", repo: "value", input: "value", investigation: "switch", agent: "switch", orchestrator: "value", "allow-unexpected": "switch" },
 };
 
 function main() {
   const [, , sub, ...rest] = process.argv;
   if (printHelp(process.argv.slice(2), USAGE)) return;
   if (!Object.hasOwn(SUBCOMMAND_FLAGS, sub || "")) throw new Error(`task.js takes start or finish${sub ? `, not ${sub}` : ""}. Run task.js --help`);
-  const flags = parseFlags(`task.js ${sub}`, SUBCOMMAND_FLAGS[sub], rest);
+  const flags = parseFlags(`task.js ${sub}`, SUBCOMMAND_FLAGS[sub], rest, "id");
   const root = projectDir();
-  const result = sub === "start" ? cmdStart(root, flags) : cmdFinish(root, flags, readStdinJSON());
+  const result = sub === "start" ? cmdStart(root, flags) : cmdFinish(root, flags, readPayloadJSON(flags));
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 }
 

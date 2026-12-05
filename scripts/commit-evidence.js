@@ -55,6 +55,13 @@ function gitRead(cwd, args, { timeout = 30000 } = {}) {
 const scopesCache = new Map();
 const trailerCache = new Map();
 
+function repoScopeFor(root, repo) {
+  const cwd = path.resolve(root, String(repo));
+  const rel = path.relative(root, cwd).replaceAll("\\", "/").replace(/\/+$/, "");
+  const inside = Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
+  return { cwd, prefix: inside ? rel : "" };
+}
+
 /**
  * The project repo, then every submodule declared in .gitmodules. ROADMAP.jsonl
  * lives at the project root, but the commit an entry records may sit inside a
@@ -62,9 +69,9 @@ const trailerCache = new Map();
  * about a Foreman commit walks this list instead of assuming the root. Read
  * from .gitmodules, so no submodule has to be initialized for the walk to work.
  * `prefix` is the submodule's path, so a file it names reads the way `touches`
- * does.
+ * does. When `repo` is given (--repo <dir>), that repo is searched first.
  */
-function repoScopes(root) {
+function repoScopes(root, repo) {
   if (!scopesCache.has(root)) {
     scopesCache.set(root, [
       { cwd: root, prefix: "" },
@@ -73,17 +80,20 @@ function repoScopes(root) {
         .map((sub) => ({ cwd: path.join(root, sub), prefix: sub })),
     ]);
   }
-  return scopesCache.get(root);
+  const base = scopesCache.get(root);
+  if (!repo) return base;
+  const extra = repoScopeFor(root, repo);
+  const extraKey = normalizedPath(extra.cwd);
+  return [extra, ...base.filter((scope) => normalizedPath(scope.cwd) !== extraKey)];
 }
 
 /**
- * Run one git file-listing command at the root, then in each submodule until
- * one yields files, prefixing a submodule's paths so they read exactly the way
- * `touches` does. The walk roadmap.js's touches derivation has always used --
- * now shared rather than reimplemented per lookup.
+ * Run one git file-listing command at the root (or explicit `repo` first), then
+ * in each submodule until one yields files, prefixing a submodule/nested repo's
+ * paths so they read exactly the way `touches` does.
  */
-function filesFromGit(root, args, keep) {
-  for (const { cwd, prefix } of repoScopes(root)) {
+function filesFromGit(root, args, keep, repo) {
+  for (const { cwd, prefix } of repoScopes(root, repo)) {
     const out = gitRead(cwd, args);
     const files = (out === null ? [] : out.split("\n").map((line) => line.trim())).filter(keep);
     if (files.length) return prefix ? files.map((file) => `${prefix}/${file}`) : files;
@@ -132,16 +142,17 @@ const SHA_RE = /^[0-9a-fA-F]{7,64}$/;
  * Never throws: an unknown sha, a non-git project, or no git at all all come
  * back `exists: false`.
  */
-function resolveSha(root, sha) {
+function resolveSha(root, sha, repo) {
   const recorded = String(sha === undefined || sha === null ? "" : sha).trim();
   const fact = { sha: recorded, exists: false };
   if (!SHA_RE.test(recorded)) return fact;
-  for (const { cwd, prefix } of repoScopes(root)) {
+  for (const { cwd, prefix } of repoScopes(root, repo)) {
     const full = gitRead(cwd, ["rev-parse", "--verify", `${recorded}^{commit}`]);
     if (full && full.trim()) {
       fact.exists = true;
       fact.full = full.trim();
       if (prefix) fact.in_submodule = prefix;
+      if (repo && normalizedPath(cwd) !== normalizedPath(root)) fact.repo_cwd = cwd;
       return fact;
     }
   }
@@ -193,11 +204,12 @@ function hasExactTrailer(message, id) {
 // id -> [sha], from one pass over every repo's history. null when no repo could
 // be read at all, which callers keep distinct from "no commit names it": the
 // close gate must never block on infrastructure failure.
-function trailerIndex(root) {
-  if (trailerCache.has(root)) return trailerCache.get(root);
+function trailerIndex(root, repo) {
+  const cacheKey = repo ? `${root}\0${normalizedPath(path.resolve(root, String(repo)))}` : root;
+  if (trailerCache.has(cacheKey)) return trailerCache.get(cacheKey);
   const index = new Map();
   let answered = false;
-  for (const { cwd } of repoScopes(root)) {
+  for (const { cwd } of repoScopes(root, repo)) {
     const out = gitRead(cwd, ["log", "--grep=Foreman:", "--format=%h%x00%B%x1e"]);
     if (out === null) continue;
     answered = true;
@@ -211,7 +223,7 @@ function trailerIndex(root) {
     }
   }
   const result = answered ? index : null;
-  trailerCache.set(root, result);
+  trailerCache.set(cacheKey, result);
   return result;
 }
 
@@ -219,12 +231,12 @@ function trailerIndex(root) {
  * Commits whose message names this entry in a `Foreman: <id>` trailer -- the
  * staged close's inverse pointer. Candidates come from a loose --grep, then
  * every message is verified with the canonical trailerIdsIn grammar. Searched
- * in the project repo AND its submodules, because that is where a Foreman
- * commit may actually live. null on total git failure, [] when no commit names
- * the id -- callers distinguish the two.
+ * in the project repo AND its submodules (and optional `repo` first), because
+ * that is where a Foreman commit may actually live. null on total git failure,
+ * [] when no commit names the id -- callers distinguish the two.
  */
-function trailerShasFor(root, id) {
-  const index = trailerIndex(root);
+function trailerShasFor(root, id, repo) {
+  const index = trailerIndex(root, repo);
   if (index === null) return null;
   return index.get(String(id)) || [];
 }
@@ -234,12 +246,12 @@ function trailerShasFor(root, id) {
  * repo actually holds it. null when nothing could be shown -- the caller's
  * signal that git, not the code, is what failed.
  */
-function showCommits(root, shas) {
+function showCommits(root, shas, repo) {
   const parts = [];
   for (const sha of shas) {
-    const where = resolveSha(root, sha);
+    const where = resolveSha(root, sha, repo);
     if (!where.exists) continue;
-    const cwd = where.in_submodule ? path.join(root, where.in_submodule) : root;
+    const cwd = where.repo_cwd || (where.in_submodule ? path.join(root, where.in_submodule) : root);
     const patch = gitRead(cwd, ["show", "--pretty=format:", where.full]);
     if (patch !== null) parts.push(patch);
   }
@@ -252,10 +264,10 @@ function showCommits(root, shas) {
  * `trailer_shas` answers the same question from the other direction: commits
  * whose message names this entry (null when git could not be asked at all).
  */
-function resolveEntryEvidence(root, entry) {
+function resolveEntryEvidence(root, entry, repo) {
   return {
-    recorded: recordedCommits(entry).map((sha) => resolveSha(root, sha)),
-    trailer_shas: entry && entry.id ? trailerShasFor(root, entry.id) : null,
+    recorded: recordedCommits(entry).map((sha) => resolveSha(root, sha, repo)),
+    trailer_shas: entry && entry.id ? trailerShasFor(root, entry.id, repo) : null,
   };
 }
 
@@ -266,8 +278,8 @@ function resolveEntryEvidence(root, entry) {
  * rebase splits a recorded sha from its trailer, so falling through to the
  * trailer is the ordinary case rather than the exotic one.
  */
-function anchorShaFor(root, entry) {
-  const { recorded, trailer_shas: trailerShas } = resolveEntryEvidence(root, entry);
+function anchorShaFor(root, entry, repo) {
+  const { recorded, trailer_shas: trailerShas } = resolveEntryEvidence(root, entry, repo);
   const found = recorded.filter((fact) => fact.exists);
   if (found.length) return found[found.length - 1].full;
   // git log answers newest-first, so the head of the list is the latest commit
@@ -306,17 +318,17 @@ function touchWeight(counts, touch) {
  * which is exactly the "this moved, do not follow it" signal a caller wants.
  * `-z` defeats core.quotepath, so a non-ASCII path comes back verbatim.
  */
-function changedSince(root, sha, paths, counts) {
+function changedSince(root, sha, paths, counts, repo) {
   const wanted = (Array.isArray(paths) ? paths : [])
     .filter((p) => typeof p === "string" && p.trim());
   const unknown = { state: "unknown", changed: [], checked: 0, changed_weight: 0 };
   if (!wanted.length) return unknown;
 
-  const where = resolveSha(root, sha);
+  const where = resolveSha(root, sha, repo);
   if (!where.exists) return unknown;
 
   const prefix = where.in_submodule || "";
-  const cwd = prefix ? path.join(root, prefix) : root;
+  const cwd = where.repo_cwd || (prefix ? path.join(root, prefix) : root);
 
   // Off the current history line -- a divergent branch, a squash-merge -- makes
   // the diff below meaningless rather than clean.
@@ -395,8 +407,8 @@ function changedSince(root, sha, paths, counts) {
  * `has_trailer_match` whether any commit's message names this entry, which is
  *                  the only evidence a staged close leaves.
  */
-function evidenceSummary(root, entry) {
-  const { recorded, trailer_shas: trailerShas } = resolveEntryEvidence(root, entry);
+function evidenceSummary(root, entry, repo) {
+  const { recorded, trailer_shas: trailerShas } = resolveEntryEvidence(root, entry, repo);
   return {
     commit_count: recorded.length,
     resolved_count: recorded.filter((fact) => fact.exists).length,
@@ -406,6 +418,7 @@ function evidenceSummary(root, entry) {
 }
 
 module.exports = {
+  repoScopeFor,
   repoScopes,
   filesFromGit,
   resolveHookScope,
