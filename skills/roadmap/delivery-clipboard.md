@@ -3,7 +3,9 @@
 Read this with [delivery.md](delivery.md): its shared rules and its host rule
 still apply.
 
-Write the returned `prompt` to a UTF-8 file first — never pass it as an
+Write the returned `prompt` to a UTF-8 file first — or pass
+`--out-prompt <file> --summary-only` to `craft-handoff.js` so the script writes
+the file directly without printing the prompt into context. Never pass it as an
 inline shell string: a large prompt breaks shell quoting and the copy silently
 fails. Write the file in the project's `tmp/` directory under a unique name,
 never in the project root or outside the project: a leftover file can dirty the

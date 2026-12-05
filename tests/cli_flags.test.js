@@ -98,8 +98,8 @@ describe('Foreman CLIs refuse a flag they do not take', () => {
     );
   });
 
-  test('craft-handoff.js takes no flags', () => {
-    refuses('craft-handoff.js', ['--host', 'codex'], {}, 'unknown flag for craft-handoff.js: --host. craft-handoff.js takes no flags');
+  test('craft-handoff.js names its three flags', () => {
+    refuses('craft-handoff.js', ['--host', 'codex'], {}, 'unknown flag for craft-handoff.js: --host. Valid flags: --out-prompt, --summary-only, --input');
   });
 
   test('render-sections.js takes no flags', () => {

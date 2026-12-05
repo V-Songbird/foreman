@@ -1864,11 +1864,15 @@ describe('unknown flags', () => {
     assert.equal(json.error, 'unknown flag for next-candidates: --menus. Valid flags: --limit, --menu, --hint');
   });
 
-  test('a subcommand that takes no flags refuses one and writes nothing', () => {
+  test('a subcommand refuses an unknown flag and writes nothing', () => {
     const { status, json } = run(['update-status', '--id', '001'], { id: '001', status: 'in_progress' });
     assert.equal(status, 1);
-    assert.equal(json.error, 'unknown flag for update-status: --id. update-status takes no flags');
+    assert.equal(json.error, 'unknown flag for update-status: --id. Valid flags: --input');
     assert.equal(run(['list', '--ids', '001']).json.entries[0].status, 'planned');
+
+    const noFlag = run(['migrate', '--force']);
+    assert.equal(noFlag.status, 1);
+    assert.equal(noFlag.json.error, 'unknown flag for migrate: --force. migrate takes no flags');
   });
 });
 
@@ -1982,11 +1986,15 @@ describe('flag values', () => {
     assert.equal(json.error, 'unexpected value for list: --summary=yes. --summary is a switch and takes no value');
   });
 
-  test('a subcommand that takes no flags refuses an argument and writes nothing', () => {
+  test('a subcommand refuses a stray positional argument and writes nothing', () => {
     const { status, json } = run(['update-status', '001'], { id: '001', status: 'in_progress' });
     assert.equal(status, 1);
-    assert.equal(json.error, 'unexpected argument for update-status: 001. update-status takes no arguments');
+    assert.equal(json.error, 'unexpected argument for update-status: 001. A value goes after its flag (--flag value or --flag=value). Valid flags: --input');
     assert.equal(run(['list', '--ids', '001']).json.entries[0].status, 'planned');
+
+    const noArg = run(['migrate', '001']);
+    assert.equal(noArg.status, 1);
+    assert.equal(noArg.json.error, 'unexpected argument for migrate: 001. migrate takes no arguments');
   });
 
   test('the unknown-subcommand message lists the subcommands the flag table holds', () => {

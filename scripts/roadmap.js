@@ -312,12 +312,7 @@ function serializeEntries(entries) {
 // roadmap's own reader would refuse. `read` supplies the file's pre-image
 // (the errors it already carried, which stay allowed) and `resolve` looks
 // dependencies up in the sibling file.
-function writeEntriesTo(file, label, entries, read, resolve) {
-  // The meta line is this function's to write, never carried inside
-  // `entries`. A marker readEntries refused to consume (malformed version,
-  // or not the first line) is dropped here — the stamped line below is its
-  // repair, and it keeps the invariant exactly one marker, always first.
-  const rows = entries.filter((entry) => !isFormatMeta(entry));
+function assertValidWrite(label, rows, read, resolve) {
   // [Foreman: 751] Counted, not a set: findings with no id share one key, so
   // only as many of a key as the file already had count as inherited.
   const allowed = new Map();
@@ -337,6 +332,15 @@ function writeEntriesTo(file, label, entries, read, resolve) {
         + `. Run "roadmap.js doctor" for the full report`
     );
   }
+}
+
+function writeEntriesTo(file, label, entries, read, resolve) {
+  // The meta line is this function's to write, never carried inside
+  // `entries`. A marker readEntries refused to consume (malformed version,
+  // or not the first line) is dropped here — the stamped line below is its
+  // repair, and it keeps the invariant exactly one marker, always first.
+  const rows = entries.filter((entry) => !isFormatMeta(entry));
+  assertValidWrite(label, rows, read, resolve);
   const text = serializeEntries(rows);
   const tmp = `${file}.${process.pid}.tmp`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -858,7 +862,7 @@ function cmdAdd(root, payload) {
   return withRoadmapLock(root, () => cmdAddUnlocked(root, payload));
 }
 
-function cmdAddUnlocked(root, payload) {
+function cmdAddUnlocked(root, payload, tx) {
   const {
     title,
     why,
@@ -894,7 +898,7 @@ function cmdAddUnlocked(root, payload) {
   if (priority !== undefined) validatePriority(priority);
   if (wave !== undefined) validateWave(wave);
   if (verify !== undefined) validateVerify(verify);
-  const entries = readEntries(root);
+  const entries = tx ? tx.active : readEntries(root);
   const exact = entries.find((entry) => entry.title === title);
   if (exact) {
     return { entry: exact, deduped: true };
@@ -903,7 +907,7 @@ function cmdAddUnlocked(root, payload) {
   // answers for: an add replaying a task that was already finished and
   // archived returns that entry rather than creating a second one, and the
   // ids it holds are still spent (see nextId below).
-  const archived = readArchive(root);
+  const archived = tx ? tx.archived : readArchive(root);
   const archivedExact = archived.find((entry) => entry.title === title);
   if (archivedExact) {
     return { entry: archivedExact, deduped: true, archived: true };
@@ -960,8 +964,15 @@ function cmdAddUnlocked(root, payload) {
     ...(verify !== undefined && verify.length ? { verify } : {}),
   };
   entries.push(entry);
-  const migrated = writeEntries(root, entries, otherFileResolver(() => archived));
-  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id], archived });
+  let migrated;
+  let autoArchived;
+  if (tx) {
+    tx.activeDirty = true;
+    tx.touchedIds.add(id);
+  } else {
+    migrated = writeEntries(root, entries, otherFileResolver(() => archived));
+    autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id], archived });
+  }
   const warnings = fieldWarnings([
     ["why", why, WHY_WARN_CHARS],
     ["what", what, WHAT_WARN_CHARS],
@@ -1326,7 +1337,7 @@ function cmdUpdateStatus(root, payload) {
 // A `lesson` field, which older handoffs ask a close to carry, is read by
 // nothing here: it is neither stored nor validated, so such a close goes
 // through unchanged.
-function cmdUpdateStatusUnlocked(root, payload) {
+function cmdUpdateStatusUnlocked(root, payload, tx) {
   const {
     id,
     status,
@@ -1344,6 +1355,9 @@ function cmdUpdateStatusUnlocked(root, payload) {
     expected_status,
     require_ready,
   } = payload || {};
+  if (tx && staged) {
+    throw new Error("staged:true is not supported inside batch; call update-status directly for a staged close");
+  }
   if (!id || !status) throw new Error("update-status requires id, status");
   if (!STATUSES.has(status)) {
     throw new Error(`status must be one of ${[...STATUSES].join("|")}`);
@@ -1385,8 +1399,8 @@ function cmdUpdateStatusUnlocked(root, payload) {
     throw new Error("model must be a model identifier: 1-128 letters, digits, dots, underscores, colons, slashes or hyphens, starting with a letter or digit");
   }
   if (effort !== undefined) validateRan("effort", effort, EFFORTS);
-  const resolve = archiveResolver(root);
-  const entries = readEntries(root);
+  const resolve = tx ? otherFileResolver(() => tx.archived) : archiveResolver(root);
+  const entries = tx ? tx.active : readEntries(root);
   const beforeEntries = entries.map((entry) => ({
     ...entry,
     depends_on: [...(entry.depends_on || [])],
@@ -1514,8 +1528,15 @@ function cmdUpdateStatusUnlocked(root, payload) {
     entry.notes = appendNote(entry.notes, note);
   }
   entry.updated_at = today();
-  const migrated = writeEntries(root, entries, resolve);
-  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+  let migrated;
+  let autoArchived;
+  if (tx) {
+    tx.activeDirty = true;
+    tx.touchedIds.add(id);
+  } else {
+    migrated = writeEntries(root, entries, resolve);
+    autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+  }
   const warnings = notes ? fieldWarnings([["notes", notes, NOTES_APPEND_WARN_CHARS, NOTES_WARN_HINT]]) : [];
   const result = { entry, ...graphFacts(beforeEntries, entries, { omit: [id], resolve }) };
   if (migrated) result.migrated = migrated;
@@ -1542,17 +1563,25 @@ function cmdAnnotate(root, payload) {
   return withRoadmapLock(root, () => cmdAnnotateUnlocked(root, payload));
 }
 
-function cmdAnnotateUnlocked(root, payload) {
+function cmdAnnotateUnlocked(root, payload, tx) {
   const { id, notes } = payload || {};
   if (!id || !notes) throw new Error("annotate requires id, notes");
-  const entries = readEntries(root);
+  const entries = tx ? tx.active : readEntries(root);
+  const resolve = tx ? otherFileResolver(() => tx.archived) : archiveResolver(root);
   const entry = soleHolder(entries, id, "ROADMAP.jsonl");
-  if (!entry) throw missingEntryError(archiveResolver(root), id);
+  if (!entry) throw missingEntryError(resolve, id);
   // append-only invariant: never replace existing notes
   entry.notes = appendNote(entry.notes, notes);
   entry.updated_at = today();
-  const migrated = writeEntries(root, entries);
-  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+  let migrated;
+  let autoArchived;
+  if (tx) {
+    tx.activeDirty = true;
+    tx.touchedIds.add(id);
+  } else {
+    migrated = writeEntries(root, entries);
+    autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+  }
   const warnings = fieldWarnings([["notes", notes, NOTES_APPEND_WARN_CHARS, NOTES_WARN_HINT]]);
   const result = {
     entry,
@@ -1587,19 +1616,19 @@ function cmdUpdateDeps(root, payload) {
   return withRoadmapLock(root, () => cmdUpdateDepsUnlocked(root, payload));
 }
 
-function cmdUpdateDepsUnlocked(root, payload) {
+function cmdUpdateDepsUnlocked(root, payload, tx) {
   const { id, add_depends_on, remove_depends_on } = payload || {};
   const adds = Array.isArray(add_depends_on) ? add_depends_on : [];
   const removes = Array.isArray(remove_depends_on) ? remove_depends_on : [];
   if (!id || (!adds.length && !removes.length)) {
     throw new Error("update-deps requires id and a non-empty add_depends_on or remove_depends_on array");
   }
-  const entries = readEntries(root);
+  const entries = tx ? tx.active : readEntries(root);
   const beforeEntries = entries.map((entry) => ({
     ...entry,
     depends_on: [...(entry.depends_on || [])],
   }));
-  const resolve = archiveResolver(root);
+  const resolve = tx ? otherFileResolver(() => tx.archived) : archiveResolver(root);
   const entry = soleHolder(entries, id, "ROADMAP.jsonl");
   if (!entry) throw missingEntryError(resolve, id);
   // An archived (usually done) parent is a legitimate edge, same as add's.
@@ -1627,8 +1656,15 @@ function cmdUpdateDepsUnlocked(root, payload) {
     if (!entry.depends_on.includes(dep)) entry.depends_on.push(dep);
   }
   entry.updated_at = today();
-  const migrated = writeEntries(root, entries, resolve);
-  const autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+  let migrated;
+  let autoArchived;
+  if (tx) {
+    tx.activeDirty = true;
+    tx.touchedIds.add(id);
+  } else {
+    migrated = writeEntries(root, entries, resolve);
+    autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+  }
   const result = {
     entry,
     ...graphFacts(beforeEntries, entries, { resolve }),
@@ -1693,7 +1729,7 @@ function cmdCorrect(root, payload) {
   return withRoadmapLock(root, () => cmdCorrectUnlocked(root, payload));
 }
 
-function cmdCorrectUnlocked(root, payload) {
+function cmdCorrectUnlocked(root, payload, tx) {
   const { id, expected_updated_at, kind, priority, wave, verify } = payload || {};
   if (!id) throw new Error("correct requires id");
   // Same canonical-plus-alias contract as add, and the same refusal of a
@@ -1737,12 +1773,12 @@ function cmdCorrectUnlocked(root, payload) {
   ) {
     throw new Error(`correct requires at least one of ${CORRECTABLE_FIELDS.join(", ")}`);
   }
-  const entries = readEntries(root);
+  const entries = tx ? tx.active : readEntries(root);
   const beforeEntries = entries.map((entry) => ({
     ...entry,
     depends_on: [...(entry.depends_on || [])],
   }));
-  const resolve = archiveResolver(root);
+  const resolve = tx ? otherFileResolver(() => tx.archived) : archiveResolver(root);
   const entry = soleHolder(entries, id, "ROADMAP.jsonl");
   if (!entry) throw missingEntryError(resolve, id);
   if (!CORRECTABLE_STATUSES.has(entry.status)) {
@@ -1812,7 +1848,7 @@ function cmdCorrectUnlocked(root, payload) {
   // add's exact-title replay dedup is only safe while titles stay unique —
   // and it now matches archived titles too, so those count as taken.
   if (text.title !== undefined) {
-    const clash = [...entries, ...readArchive(root)]
+    const clash = [...entries, ...(tx ? tx.archived : readArchive(root))]
       .find((other) => other.id !== id && other.title === text.title);
     if (clash) {
       throw new Error(
@@ -1878,8 +1914,13 @@ function cmdCorrectUnlocked(root, payload) {
   if (changed.length) {
     entry.notes = appendNote(entry.notes, `${CORRECTION_MARKER}${changed.join(", ")}`);
     entry.updated_at = today();
-    migrated = writeEntries(root, entries, resolve);
-    autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+    if (tx) {
+      tx.activeDirty = true;
+      tx.touchedIds.add(id);
+    } else {
+      migrated = writeEntries(root, entries, resolve);
+      autoArchived = autoArchiveIfNeeded(root, entries, { excludeIds: [id] });
+    }
   }
   const warnings = fieldWarnings([
     ["why", text.why, WHY_WARN_CHARS],
@@ -2748,14 +2789,14 @@ function cmdCheckDuplicate(root, payload) {
 // All-or-nothing: one bad id refuses the whole call, before anything is
 // written. A partial batch would leave the caller to work out which half
 // moved, which is exactly the bookkeeping this is supposed to remove.
-function moveEntries(root, payload, direction) {
+function moveEntries(root, payload, direction, tx) {
   const ids = (payload || {}).ids;
   if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string" || !id)) {
     throw new Error(`${direction} requires ids: a non-empty array of entry ids`);
   }
   const archiving = direction === "archive";
-  const source = archiving ? readEntries(root) : readArchive(root);
-  const destination = archiving ? readArchive(root) : readEntries(root);
+  const source = tx ? (archiving ? tx.active : tx.archived) : (archiving ? readEntries(root) : readArchive(root));
+  const destination = tx ? (archiving ? tx.archived : tx.active) : (archiving ? readArchive(root) : readEntries(root));
   const sourceLabel = archiving ? "ROADMAP.jsonl" : ARCHIVE_LABEL;
   const destinationById = new Map(destination.map((entry) => [entry.id, entry]));
 
@@ -2799,7 +2840,21 @@ function moveEntries(root, payload, direction) {
   // but only the first ever finds anything left to do — the second sees an
   // already-current file and reports nothing.
   let migrated;
-  if (archiving) {
+  if (tx) {
+    if (archiving) {
+      tx.archived = combined;
+      tx.active = remaining;
+      if (moving.length) tx.archiveDirty = true;
+      tx.activeDirty = true;
+    } else {
+      tx.active = combined;
+      tx.archived = remaining;
+      if (moving.length) tx.activeDirty = true;
+      tx.archiveDirty = true;
+      tx.hasRestore = true;
+      for (const id of wanted) tx.touchedIds.add(id);
+    }
+  } else if (archiving) {
     if (moving.length) migrated = writeArchive(root, combined);
     migrated = writeEntries(root, remaining) || migrated;
   } else {
@@ -2814,6 +2869,205 @@ function moveEntries(root, payload, direction) {
   };
   if (migrated) result.migrated = migrated;
   return result;
+}
+
+// [Foreman: 1386] Transactional multi-operation batch under a single lock.
+// Every operation runs against in-memory active/archived copies and validates
+// before any byte hits disk; any error aborts the whole batch cleanly.
+const BATCH_OPS = new Set([
+  "add",
+  "update-status",
+  "annotate",
+  "update-deps",
+  "correct",
+  "archive",
+  "restore",
+]);
+
+function checkBatchOpSafety(op, item, label) {
+  if (op === "add") {
+    refuseCredentials(label, item, ["title", "why", "what", "notes", "planned_touches", "touches", "doc", "wave", "verify"]);
+    refuseHiddenCharacters(label, item, ["title", "why", "what", "notes", "planned_touches", "touches", "doc", "wave", "verify"]);
+  } else if (op === "update-status") {
+    refuseCredentials(label, item, ["notes", "add_touches", "doc", "model", "wave", "verify"]);
+    refuseHiddenCharacters(label, item, ["notes", "doc", "wave", "verify"]);
+  } else if (op === "annotate") {
+    refuseCredentials(label, item, ["notes"]);
+    refuseHiddenCharacters(label, item, ["notes"]);
+  } else if (op === "correct") {
+    refuseCredentials(label, item, [...CORRECTABLE_TEXT, "planned_touches", "touches", "wave", "verify"]);
+    refuseHiddenCharacters(label, item, [...CORRECTABLE_TEXT, "planned_touches", "touches", "wave", "verify"]);
+  }
+}
+
+function cmdBatch(root, payload) {
+  const ops = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === "object"
+      ? (Array.isArray(payload.operations) ? payload.operations : payload.ops)
+      : null;
+  if (!Array.isArray(ops) || !ops.length) {
+    throw new Error("batch requires a non-empty operations array (or top-level JSON array)");
+  }
+  ops.forEach((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error(`batch[${index}] must be a JSON object with an "op" field`);
+    }
+    const op = item.op;
+    if (!BATCH_OPS.has(op)) {
+      throw new Error(`batch[${index}]: unknown op ${JSON.stringify(op)}. Use ${[...BATCH_OPS].join("|")}`);
+    }
+    checkBatchOpSafety(op, item, `batch[${index}] (${op})`);
+  });
+  return withRoadmapLock(root, () => {
+    const tx = {
+      active: readEntries(root),
+      archived: readArchive(root),
+      activeDirty: false,
+      archiveDirty: false,
+      hasRestore: false,
+      touchedIds: new Set(),
+    };
+    const results = [];
+    for (let i = 0; i < ops.length; i++) {
+      const item = ops[i];
+      const op = item.op;
+      try {
+        let res;
+        if (op === "add") res = cmdAddUnlocked(root, item, tx);
+        else if (op === "update-status") res = cmdUpdateStatusUnlocked(root, item, tx);
+        else if (op === "annotate") res = cmdAnnotateUnlocked(root, item, tx);
+        else if (op === "update-deps") res = cmdUpdateDepsUnlocked(root, item, tx);
+        else if (op === "correct") res = cmdCorrectUnlocked(root, item, tx);
+        else if (op === "archive") res = moveEntries(root, item, "archive", tx);
+        else if (op === "restore") res = moveEntries(root, item, "restore", tx);
+        results.push({ op, ...res });
+      } catch (err) {
+        throw new Error(`batch[${i}] (${op}): ${err.message}`);
+      }
+    }
+    if (tx.activeDirty && tx.archiveDirty) {
+      assertValidWrite(
+        "ROADMAP.jsonl",
+        tx.active.filter((entry) => !isFormatMeta(entry)),
+        () => readEntries(root),
+        otherFileResolver(() => tx.archived)
+      );
+      assertValidWrite(
+        ARCHIVE_LABEL,
+        tx.archived.filter((entry) => !isFormatMeta(entry)),
+        () => readArchive(root),
+        otherFileResolver(() => tx.active)
+      );
+    }
+    let migrated;
+    if (tx.archiveDirty) {
+      migrated = writeArchive(root, tx.archived) || migrated;
+    }
+    if (tx.activeDirty) {
+      migrated = writeEntries(root, tx.active, otherFileResolver(() => tx.archived)) || migrated;
+    }
+    const autoArchived = tx.activeDirty && !tx.hasRestore
+      ? autoArchiveIfNeeded(root, tx.active, { excludeIds: [...tx.touchedIds], archived: tx.archived })
+      : null;
+    return {
+      results,
+      count: results.length,
+      ...(migrated ? { migrated } : {}),
+      ...(autoArchived ? { auto_archived: autoArchived } : {}),
+    };
+  });
+}
+
+// [Foreman: 1386] Greedy disjoint batch selector promoted from the orchestrator's
+// pick helper: picks up to --max unblocked candidates in Foreman's ranked order
+// whose non-shared planned_touches overlap neither in-progress work nor each other.
+function cmdPickBatch(root, flags) {
+  const f = flags || {};
+  if (f.max !== undefined && !/^[1-9]\d*$/.test(String(f.max))) {
+    throw new Error(`invalid value for pick-batch: --max ${f.max}. Give a whole number of 1 or more, as in --max 3`);
+  }
+  const max = f.max ? Number(f.max) : 3;
+  const shared = new Set(String(f.shared || "").split(",").filter(Boolean).map(normalizedTouch));
+  const skip = new Set(String(f.skip || "").split(",").filter(Boolean));
+  const waveFilter = f.wave !== undefined ? String(f.wave).trim().toLowerCase() : null;
+
+  const ready = cmdNextCandidates(root, { limit: String(Number.MAX_SAFE_INTEGER) });
+  const inProgressOwn = ready.in_progress
+    .flatMap((e) => e.planned_touches || [])
+    .filter((t) => !shared.has(normalizedTouch(t)));
+
+  const rawPool = waveFilter !== null
+    ? ready.candidates.filter((c) => String(c.wave || "").trim().toLowerCase() === waveFilter)
+    : ready.candidates;
+
+  // When --shared is given, a shared file must not demote a candidate on the
+  // collision tiebreaker ahead of otherwise-equal work.
+  const effectiveCollision = (c) =>
+    (c.planned_touches || [])
+      .filter((t) => !shared.has(normalizedTouch(t)))
+      .some((u) => inProgressOwn.some((busy) => touchesOverlap(u, busy)));
+
+  const pool = shared.size
+    ? [...rawPool].sort((a, b) => {
+        const prioDiff = priorityWeight(b.priority) - priorityWeight(a.priority);
+        if (prioDiff !== 0) return prioDiff;
+        if (b.unblocks_total !== a.unblocks_total) return b.unblocks_total - a.unblocks_total;
+        if (b.unblocks !== a.unblocks) return b.unblocks - a.unblocks;
+        const colA = effectiveCollision(a);
+        const colB = effectiveCollision(b);
+        if (colA !== colB) return colA ? 1 : -1;
+        const dateDiff = String(a.created_at || "").localeCompare(String(b.created_at || ""));
+        if (dateDiff !== 0) return dateDiff;
+        const idA = isValidId(a.id) ? parseInt(a.id, 10) : 0;
+        const idB = isValidId(b.id) ? parseInt(b.id, 10) : 0;
+        return idA - idB;
+      })
+    : rawPool;
+
+  const picked = [];
+  const skipped = [];
+  for (const c of pool) {
+    const touches = c.planned_touches || [];
+    const own = touches.filter((t) => !shared.has(normalizedTouch(t)));
+    let reason = null;
+    let overlapsWith = null;
+    if (skip.has(String(c.id))) {
+      reason = "skipped_by_flag";
+    } else if (picked.length >= max) {
+      reason = "batch_full";
+    } else if (!touches.length) {
+      reason = "no_planned_touches";
+    } else if (own.some((u) => inProgressOwn.some((busy) => touchesOverlap(u, busy)))) {
+      reason = "overlaps_in_progress";
+    } else {
+      const hit = picked.find((p) =>
+        (p.planned_touches || []).some((t) => !shared.has(normalizedTouch(t)) && own.some((u) => touchesOverlap(t, u)))
+      );
+      if (hit) {
+        reason = "overlaps_picked";
+        overlapsWith = hit.id;
+      }
+    }
+    if (!reason) {
+      picked.push(c);
+    } else {
+      skipped.push({
+        id: c.id,
+        title: c.title,
+        reason,
+        ...(overlapsWith ? { overlaps_with: overlapsWith } : {}),
+        planned_touches: touches,
+      });
+    }
+  }
+  return {
+    picked,
+    skipped,
+    total_unblocked: pool.length,
+    in_progress: ready.in_progress,
+    ...(ready.awaiting_acceptance ? { awaiting_acceptance: ready.awaiting_acceptance } : {}),
+  };
 }
 
 function cmdArchive(root, payload) {
@@ -3126,7 +3380,29 @@ function readStdinJSON() {
     raw = "";
   }
   if (!raw.trim()) return {};
-  return JSON.parse(raw);
+  return JSON.parse(raw.replace(/^\uFEFF/, ""));
+}
+
+// [Foreman: 1386] Shell-independent payload reader: --input <file> reads UTF-8
+// JSON directly (stripping a leading BOM from Windows tools) so callers never
+// depend on heredocs or PowerShell pipe encoding.
+function readPayloadJSON(flags) {
+  if (flags && flags.input) {
+    let raw;
+    try {
+      raw = fs.readFileSync(flags.input, "utf-8");
+    } catch (err) {
+      throw new Error(`could not read --input ${flags.input}: ${err.message}`);
+    }
+    const text = raw.replace(/^\uFEFF/, "").trim();
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      throw new Error(`invalid JSON in --input ${flags.input}: ${err.message}`);
+    }
+  }
+  return readStdinJSON();
 }
 
 // [Foreman: 1080] Past this many paths, a close stores observed_touches as
@@ -3327,7 +3603,7 @@ naming the field, each line and code point.
                     add's exact-title dedup, check-duplicate, and dependency
                     resolution. Returns {archived:[ids], active_count,
                     archived_count}
-  restore           stdin JSON: {ids:["019", ...]}
+  restore           stdin JSON (or --input <file>): {ids:["019", ...]}
                     the exact inverse: moves entries back verbatim, refusing
                     an id the active file already carries. Same
                     all-or-nothing rule. Restore before changing an archived
@@ -3337,6 +3613,19 @@ naming the field, each line and code point.
                     source, so a crash duplicates an id rather than losing
                     it; re-running the same call finishes the move, and
                     doctor reports the gap as duplicate_across_files
+  batch             flag: --input <file>   (optional; otherwise reads stdin JSON)
+                    stdin/file JSON: {"operations":[{op,...}, ...]} (or {"ops":[...]} or [...])
+                    runs add, update-status (non-staged), annotate, update-deps,
+                    correct, archive, and restore transactionally under one lock;
+                    any error aborts before any file is written. Returns
+                    {results, count, migrated?, auto_archived?}
+  pick-batch        flag: --max N   (optional, default 3; whole number of 1 or more)
+                    flag: --shared file1,file2   (comma-separated shared files ignored for overlap)
+                    flag: --wave "wave-1"   (optional case-insensitive wave filter)
+                    flag: --skip 001,002   (optional comma-separated entry ids to skip)
+                    selects up to --max unblocked candidates in ranked order
+                    whose non-shared planned_touches overlap neither in-progress
+                    work nor each other. Returns {picked, skipped, total_unblocked, in_progress}
   show              argument: <id>
                     point lookup for one entry across ROADMAP.jsonl and
                     .foreman/archive.jsonl; returns {entry, archived:boolean}
@@ -3539,14 +3828,16 @@ EOF
 // --id 613` used to drop the filter and print the whole roadmap.
 // scripts/runtime.js parseFlags owns the flag syntax.
 const SUBCOMMAND_FLAGS = {
-  add: {},
-  "update-status": {},
-  annotate: {},
-  "update-deps": {},
-  correct: {},
-  "reassign-id": {},
-  archive: {},
-  restore: {},
+  add: { input: "value" },
+  "update-status": { input: "value" },
+  annotate: { input: "value" },
+  "update-deps": { input: "value" },
+  correct: { input: "value" },
+  "reassign-id": { input: "value" },
+  archive: { input: "value" },
+  restore: { input: "value" },
+  batch: { input: "value" },
+  "pick-batch": { max: "value", shared: "list", wave: "value", skip: "list" },
   show: {},
   search: { query: "value", file: "value", status: "list", wave: "value", "include-archive": "switch", limit: "value" },
   list: { status: "list", ids: "list", summary: "switch", stats: "switch", archived: "switch" },
@@ -3565,7 +3856,7 @@ const SUBCOMMAND_FLAGS = {
     "no-reviewer": "switch",
     dest: "value",
   },
-  "check-duplicate": {},
+  "check-duplicate": { input: "value" },
   doctor: { fix: "switch" },
   migrate: {},
 };
@@ -3602,28 +3893,34 @@ function main() {
   let result;
   switch (sub) {
     case "add":
-      result = cmdAdd(root, readStdinJSON());
+      result = cmdAdd(root, readPayloadJSON(flags));
       break;
     case "update-status":
-      result = cmdUpdateStatus(root, readStdinJSON());
+      result = cmdUpdateStatus(root, readPayloadJSON(flags));
       break;
     case "annotate":
-      result = cmdAnnotate(root, readStdinJSON());
+      result = cmdAnnotate(root, readPayloadJSON(flags));
       break;
     case "update-deps":
-      result = cmdUpdateDeps(root, readStdinJSON());
+      result = cmdUpdateDeps(root, readPayloadJSON(flags));
       break;
     case "correct":
-      result = cmdCorrect(root, readStdinJSON());
+      result = cmdCorrect(root, readPayloadJSON(flags));
       break;
     case "reassign-id":
-      result = cmdReassignId(root, readStdinJSON());
+      result = cmdReassignId(root, readPayloadJSON(flags));
       break;
     case "archive":
-      result = cmdArchive(root, readStdinJSON());
+      result = cmdArchive(root, readPayloadJSON(flags));
       break;
     case "restore":
-      result = cmdRestore(root, readStdinJSON());
+      result = cmdRestore(root, readPayloadJSON(flags));
+      break;
+    case "batch":
+      result = cmdBatch(root, readPayloadJSON(flags));
+      break;
+    case "pick-batch":
+      result = cmdPickBatch(root, flags);
       break;
     case "show":
       result = cmdShow(root, flags);
@@ -3641,7 +3938,7 @@ function main() {
       result = cmdStepPick(root, flags);
       break;
     case "check-duplicate":
-      result = cmdCheckDuplicate(root, readStdinJSON());
+      result = cmdCheckDuplicate(root, readPayloadJSON(flags));
       break;
     case "doctor":
       result = cmdDoctor(root, flags);
@@ -3682,9 +3979,12 @@ module.exports = {
   cmdReassignId,
   cmdArchive,
   cmdRestore,
+  cmdBatch,
+  cmdPickBatch,
   cmdShow,
   cmdSearch,
   cmdList,
+  readPayloadJSON,
   cmdNextCandidates,
   cmdStepPick,
   destinationOptions,

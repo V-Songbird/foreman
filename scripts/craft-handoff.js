@@ -1492,14 +1492,32 @@ function assemble(root, input) {
   };
 }
 
-function readStdin() {
-  const raw = fs.readFileSync(0, "utf-8").trim();
+function readInputJSON(flags) {
+  if (flags && flags.input) {
+    let raw;
+    try {
+      raw = fs.readFileSync(flags.input, "utf-8");
+    } catch (err) {
+      throw new Error(`could not read --input ${flags.input}: ${err.message}`);
+    }
+    const text = raw.replace(/^\uFEFF/, "").trim();
+    return text ? JSON.parse(text) : {};
+  }
+  const raw = fs.readFileSync(0, "utf-8").replace(/^\uFEFF/, "").trim();
   return raw ? JSON.parse(raw) : {};
 }
 
+const CRAFT_FLAGS = {
+  "out-prompt": "value",
+  "summary-only": "switch",
+  input: "value",
+};
+
 const USAGE = `craft-handoff.js -- assembles a gate-checked handoff prompt in one call.
-Takes no flags: stdin JSON in, one JSON line out:
-{ok, prompt, profile, signals, tasks?, gate, warnings}; exit 1 when ok is false.
+Flags: --input <file> (read JSON payload from file instead of stdin),
+       --out-prompt <file> (write the passing prompt to a UTF-8 file),
+       --summary-only (omit prompt and tasks bodies from stdout JSON; keeps ok, gate, warnings, prompt_bytes, prompt_file?).
+One JSON line out: {ok, prompt?, profile, signals, tasks?, tasks_count?, prompt_file?, prompt_bytes?, gate, warnings}; exit 1 when ok is false.
 
 The input is {"entry":"<id>", ...} for a roadmap pick, or title, what and
 touches given inline for an entry-less prompt (judgment.purpose carries the
@@ -1510,10 +1528,32 @@ skills/roadmap/pick.md's Craft section and skills/craft-prompt/assemble.md give 
 function main() {
   const argv = process.argv.slice(2);
   if (printHelp(argv, USAGE)) return;
-  parseFlags("craft-handoff.js", {}, argv);
-  const input = readStdin();
+  const flags = parseFlags("craft-handoff.js", CRAFT_FLAGS, argv);
+  const input = readInputJSON(flags);
   const result = assemble(projectDir(), input);
-  process.stdout.write(JSON.stringify(result));
+  let promptFile;
+  if (flags["out-prompt"] && result.ok) {
+    promptFile = path.resolve(flags["out-prompt"]);
+    fs.mkdirSync(path.dirname(promptFile), { recursive: true });
+    fs.writeFileSync(promptFile, result.prompt, "utf-8");
+  }
+  const promptBytes = Buffer.byteLength(result.prompt || "", "utf-8");
+  let output;
+  if (flags["summary-only"]) {
+    const { prompt: _prompt, tasks, ...rest } = result;
+    output = {
+      ...rest,
+      ...(tasks ? { tasks_count: tasks.length } : {}),
+      ...(promptFile ? { prompt_file: promptFile } : {}),
+      prompt_bytes: promptBytes,
+    };
+  } else {
+    output = {
+      ...result,
+      ...(promptFile ? { prompt_file: promptFile, prompt_bytes: promptBytes } : {}),
+    };
+  }
+  process.stdout.write(JSON.stringify(output));
   if (!result.ok) process.exitCode = 1;
 }
 
