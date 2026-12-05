@@ -1,7 +1,7 @@
 {
   "name": "foreman",
   "version": "4.7.4",
-  "description": "Project continuity for Claude Code, Codex and Antigravity: a live roadmap beside your code (ROADMAP.jsonl), dependency-ranked picks, line-verified handoffs and multi-agent checkpoints.",
+  "description": "Project continuity across chats for Claude Code, Codex and Antigravity: keeps your project roadmap beside your code, picks the next task with checked context, auto-archives old finished work, searches history, works in nested Git folders, and adds a live task panel in Claude Code.",
   "author": {
     "name": "Victor Villegas",
     "email": "victor.villegas@tuta.com"
@@ -14,14 +14,16 @@
     "roadmap",
     "planning",
     "project-continuity",
-    "handoff"
+    "task-selection",
+    "handoff",
+    "archive"
   ],
   "skills": "./skills/",
   "hooks": "./hooks/codex-hooks.json",
   "interface": {
     "displayName": "Foreman",
-    "shortDescription": "Keep your plan beside your code",
-    "longDescription": "Keep a roadmap beside your code, choose the next task and prepare a handoff checked against the project. Carry task status and evidence between sessions; acceptance remains a separate decision.",
+    "shortDescription": "Remember your project plan across chats",
+    "longDescription": "Keep your project plan beside your code so every new chat picks up where you left off. Foreman picks the next task with checked context, automatically archives old finished tasks, searches past history, and keeps task acceptance your decision.",
     "developerName": "Victor Villegas",
     "category": "Productivity",
     "capabilities": [

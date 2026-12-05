@@ -33,9 +33,10 @@ This page says what Foreman does in a project, part by part. It is for a user wh
 
 | You want to | What you get |
 | --- | --- |
-| Add work to the roadmap | Requested work recorded with its reason and boundaries |
+| Add work to the roadmap | Requested work recorded with its reason, boundaries, and optional priority, wave or verify commands |
 | See where things stand | Status, blockers and work waiting for acceptance |
-| Choose the next task | A recommended task and a choice of where to run it |
+| Search active or archived history | Look up one entry by id (`show`) or search by text, file, status or wave (`search`) |
+| Choose the next task or batch | One recommended task or a non-overlapping batch (`pick-batch`), with a choice of where to run it |
 | Check whether the plan still matches the code | A grounded review before choosing work |
 | Get a prompt for one-off work | A checked handoff without requiring a roadmap entry |
 | See the open tasks in a pane | The roadmap pane, in Claude Code only |
@@ -68,6 +69,12 @@ One task id links the plan to the commit. An illustration, not a measurement:
 
 Foreman keeps your plan in `ROADMAP.jsonl`, an ordinary text file in your project with one task per line. You can read it with Foreman switched off, keep it in version control and open it in any editor. Its settings and archive sit beside it in `.foreman/`.
 
+Each entry carries its reason, dependencies and planned files, plus optional Format-2 planning fields: `priority` (`critical`, `high`, `medium`, `low`), `wave` (a short grouping label for phase or batch scheduling), and `verify` (a list of check commands). Older 4.x installs ignore those optional fields.
+
+Old finished entries (`done`, `dropped`, `rejected`) move automatically to `.foreman/archive.jsonl` on normal roadmap writes once they are older than 30 days and the active file holds at least 50 terminal entries. Archived entries keep their ids and dependency status, and you can tune or disable this through `autoArchive` in [Foreman settings](settings.md).
+
+You can look up any entry across active and archived files with `roadmap.js show <id>` (with optional `--repo <dir>` to check commit evidence in another repo or worktree), or search with `roadmap.js search` using `--query`, `--file`, `--status`, `--wave`, `--include-archive` and `--limit`. To apply multiple changes atomically under one lock, `roadmap.js batch` runs `add`, non-staged `update-status`, `annotate`, `update-deps`, `correct`, `archive` and `restore` together and aborts before writing if any step fails. `update-status`, `batch`, `craft-handoff.js` and `task.js finish` also accept `--input <file>` in place of stdin JSON.
+
 Do not edit the roadmap by hand. Tell Foreman what is wrong, and it fixes the entry. It checks the whole file before and after each write.
 
 A hook stops the assistant's file-editing tools from changing the file directly. A shell command is not stopped on any host.
@@ -83,12 +90,16 @@ The kinds are an API key (`sk-`), a GitHub token, an AWS access key id, a Slack 
 | You ask "what's next?" | Foreman sorts the roadmap: what is finished, what waits on something else, and what would put two jobs in the same files. It recommends one and writes the prompt. You still choose |
 | You describe new work | It goes on the roadmap. Foreman asks first only when it looks like something already tracked |
 | You commit | If a task looks finished, Foreman asks you to confirm. It also offers new work it noticed along the way, unless you switch that off |
-| You start a new session | Foreman mentions tasks still in progress or waiting for your acceptance, and offers to archive finished entries once many have piled up |
+| You start a new session | Foreman mentions tasks still in progress or waiting for your acceptance, and reminds you to archive finished entries when many accumulate with auto-archive off |
 
 ## Two ways to get a task
 
-- **Fast pick** is the default. Foreman sorts the roadmap it already has and recommends one task. It reads no code. Its own instructions still add roughly 10,000 to 16,000 tokens to the session, depending on the host.
+- **Fast pick** is the default. Foreman sorts the roadmap it already has (using explicit `priority` before unblock counts) and recommends one task. It reads no code. Its own instructions still add roughly 10,000 to 16,000 tokens to the session, depending on the host.
 - **Reconcile and pick** reads your code first, finds where the plan has gone stale, and offers you each fix before recommending anything. It does everything Fast pick does and reads code on top, so it always costs more. Foreman never starts it on its own; you have to ask.
+
+When you want several non-overlapping tasks for parallel work, `roadmap.js pick-batch` selects up to `--max N` (default 3) unblocked candidates whose `planned_touches` overlap neither in-progress work nor each other, with optional `--shared`, `--wave` and `--skip` filters.
+
+`craft-handoff.js` can read its payload from `--input <file>`, write a passing prompt directly to a UTF-8 file with `--out-prompt <file>`, and print compact metadata without the prompt body via `--summary-only`.
 
 ## The prompt is checked before you see it
 
@@ -132,6 +143,8 @@ In Codex and Antigravity, the session that sent a background worker checks its r
 ## Task numbers in your history
 
 Every commit Foreman makes ends with a line like `Foreman: 019`, so `git log` traces any change to its task. When a task names a function, the prompt lists the earlier tasks that changed it, as history. A `[Foreman: 019]` comment next to code names the task that settled it.
+
+`task.js start` and `task.js finish` accept a positional `<id>` (as well as `--id <id>`) and an optional `--repo <dir>` flag (plus `--input <file>` on `finish`). When a task's files live in a nested Git repository, worktree or submodule, `--repo <dir>` or automatic submodule detection resolves the commit boundary, staging and commit evidence inside that repository.
 
 ## The roadmap pane
 

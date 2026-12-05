@@ -29,7 +29,8 @@ Foreman is for a solo developer. It is no team tracker, code-review service, una
 | Cost of a pick | **Fast pick**, the default, reads no code, but Foreman's own instructions still add roughly 10,000 to 16,000 tokens to the session. The low end is Claude Code when you already said how to run the work; the high end is Codex. **Reconcile and pick** reads your code first, so it always costs more; Foreman never starts it on its own |
 | Switching between assistants | Every assistant reads and writes the same `ROADMAP.jsonl` and `.foreman/` files, so one project can move between them. Keep the files as they are and do not reinitialize |
 | Copied prompts | A prompt carries the script paths of the assistant and install that crafted it. Craft it again in another assistant, or after reinstalling the plugin elsewhere. An Antigravity session gets the Codex form of the prompt, run with its own tools |
-| Prompt file left behind | A copied prompt's file stays in the project's `tmp/` folder when the copy fails or you ask for the file only. Move it out or delete it before a task runs in the project, because an untracked file makes the tree look changed |
+| Prompt file left behind | A copied prompt's file stays in the project's `tmp/` folder when the copy fails or you ask for the file only, and `craft-handoff.js --out-prompt <file>` writes to the path you name. Move or delete any untracked prompt file inside the repository before a task runs, because an untracked file makes the tree look changed |
+| Nested Git folders and submodules | `task.js`, `show` and `update-status` accept `--repo <dir>` and auto-detect a single submodule when every planned file sits inside it. A single task that spans multiple separate Git repositories still requires manual commit coordination |
 
 ## Differences between hosts
 

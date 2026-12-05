@@ -84,6 +84,5 @@ In Antigravity, run these. Then start a new conversation:
 ```shell
 git -C <path-to-clone> pull
 git -C <path-to-clone> submodule update --init
-agy plugin uninstall foreman
 agy plugin install <path-to-clone>/foreman
 ```

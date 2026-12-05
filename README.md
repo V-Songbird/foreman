@@ -2,7 +2,7 @@
   <img src="assets/banner-light.png#gh-light-mode-only" alt="Foreman" width="900" />
   <img src="assets/banner-dark.png#gh-dark-mode-only" alt="Foreman" width="900" />
   <h1>Foreman</h1>
-  <p><strong>Your plan stays next to your code. The next task arrives with its context checked.</strong></p>
+  <p><strong>Remember your project plan across chats with checked next-task context.</strong></p>
 </div>
 
 <p align="center"><strong>Available on</strong></p>
@@ -18,11 +18,11 @@
 
 ## What does it do?
 
-Foreman is an add-on for Claude Code, the AI assistant that writes code for you. It keeps a live roadmap beside your code so every session starts grounded.
+Foreman is an add-on for Claude Code, the AI assistant that writes code for you. It remembers your project plan across chats so every session knows what comes next.
 
-Plain `TODO.md` lists go stale, and new chats forget why a task matters. Foreman ranks open work by dependencies, checks file and line anchors, and builds a verified handoff prompt.
+Plain task lists go stale, and new chats forget why work matters. Foreman ranks open tasks by what must finish first, checks your files, and builds a ready next-task prompt.
 
-Claude Code gets a live roadmap pane in the desktop app and terminal. Across Claude Code, Codex and Antigravity, `ROADMAP.jsonl` carries decisions and multi-agent checkpoints forward.
+Finished old tasks archive automatically, and past work stays searchable. Claude Code adds a live task panel, and one plan works across Claude Code, Codex, Antigravity and nested Git folders.
 
 <p align="center"><img src="assets/mascot.svg" alt="Papers labeled Task #1, Side Request and Issue 104 gather into a plan. Ember answers 'What's next? This one.' and a stamp presses the Foreman seal on it." width="700"></p>
 
@@ -30,7 +30,7 @@ Claude Code gets a live roadmap pane in the desktop app and terminal. Across Cla
 
 **You ask:** "What's next?"
 
-**You get:** ranked tasks, one pick, and a line-checked handoff prompt. This is an illustration, not recorded output.
+**You get:** ranked tasks, one pick, and a ready prompt checked against your files. This is an illustration, not recorded output.
 
 <details>
 <summary>Watch a recorded session on Claude Opus 5</summary>
@@ -41,7 +41,7 @@ Claude Code gets a live roadmap pane in the desktop app and terminal. Across Cla
 
 ## Install
 
-You need Claude Code 2.1.323 or later, Node.js 22 or later and Git 2.25 or later. Node.js runs Foreman's helpers, and Git tracks file changes.
+You need Claude Code 2.1.323 or later, Node.js 22 or later and Git 2.25 or later. Node.js runs Foreman locally, and Git tracks file changes.
 
 1. Open Claude Code.
 2. Type these two lines, one at a time:
@@ -61,23 +61,19 @@ To get a new version, follow [Update](docs/knowledge/install.md#update).
 
 ## How to use it
 
-- **Say "add this to the roadmap"** to save work with its reason and dependencies.
-- **Say "what's next?"** for a ranked pick and a line-checked prompt.
-- **Open the roadmap pane** in Claude Code, or say **"where are we?"** anywhere.
-- **Run split checkpoints** when a large task needs step-by-step checks.
-- **Say "check the plan against the code"** when the roadmap drifts.
+- **Say "add this to the roadmap"** to save work with its reason and blockers.
+- **Say "what's next?"** for a ranked pick and a file-checked prompt.
+- **Open the task panel** in Claude Code, or say **"where are we?"** anywhere.
+- **Say "search the roadmap"** to find active or archived tasks.
+- **Say "check the plan against the code"** when the plan drifts.
 
-<p align="center"><img src="assets/hero.svg" alt="One task id travels from roadmap to decision note, code anchor and commit history." width="700"></p>
-
-*Illustration: one task id links roadmap, notes, anchors and Git commits.*
-
-Most people never change a setting. [Foreman settings](docs/knowledge/settings.md) lists all of them, including `delegatedAcceptance`.
+Most people never change a setting. [Foreman settings](docs/knowledge/settings.md) lists every switch, including automatic archiving.
 
 ## Does it work?
 
-In recorded Claude Code sessions (August 29, 2026), Sonnet 5 and Opus 5 ran each task with and without Foreman. Both got every task right.
+In recorded test sessions (Claude Code, August 29, 2026), Sonnet 5 and Opus 5 ran each task with Foreman against a written task paragraph. Both got every task right.
 
-Session count and version were not recorded. The current release has no separate measurement.
+Sample size and release version were not recorded. The current release has no separate measurement.
 
 **Foreman cost more.** It added 8.3% on Sonnet 5 and 7.3% on Opus 5.
 
@@ -93,12 +89,6 @@ No Codex or Antigravity session has been measured yet. Results vary between runs
 - **Hosts differ.** Automatic help varies by host.
 
 [Foreman limits](docs/knowledge/limits.md) lists every limit in full.
-
-### Ids a committed roadmap publishes
-
-The session id stays in the roadmap on purpose. It resumes something only under the `CODEX_HOME` directory of the machine that ran it.
-
-Still, when a project commits `ROADMAP.jsonl`, the commit publishes the id.
 
 ## Learn more
 

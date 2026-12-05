@@ -185,13 +185,15 @@ test('a declined resume after a paused note ends the close gate review pass', (t
   assert.equal(stopFor(`${pause}\n2026-09-28 resume declined: codex exec resume 0000-probe`), 'block');
 });
 
-// [Foreman: 942] The session id stays in the roadmap notes, and the README says
-// plainly that it only works with the local CODEX_HOME and that committing the
-// roadmap publishes it.
-test('the README says the Codex session id is local and published with a committed roadmap', () => {
+// [Foreman: 942] The session id stays in the roadmap notes, and docs/knowledge/limits.md
+// (linked from the README) says plainly that it only works with the local CODEX_HOME
+// and that committing the roadmap publishes it.
+test('the limits page (linked from the README) says the Codex session id is local and published with a committed roadmap', () => {
   const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
-  const found = readme.match(/### Ids a committed roadmap publishes\n[\s\S]*?(?=\n#{2,3} |$(?![\s\S]))/);
-  assert.ok(found, 'the README has the Ids a committed roadmap publishes section');
+  assert.match(readme, /docs\/knowledge\/limits\.md/, 'the README links docs/knowledge/limits.md');
+  const limits = fs.readFileSync(path.join(__dirname, '../docs/knowledge/limits.md'), 'utf8');
+  const found = limits.match(/## Ids a committed roadmap publishes\n[\s\S]*?(?=\n#{2} |$(?![\s\S]))/);
+  assert.ok(found, 'docs/knowledge/limits.md has the Ids a committed roadmap publishes section');
   const section = found[0].replace(/\s+/g, ' ');
   assert.match(section, /The session id stays in the roadmap on purpose/);
   assert.match(section, /under the `CODEX_HOME` directory of the machine that ran it/);
