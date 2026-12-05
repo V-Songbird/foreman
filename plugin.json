@@ -1,6 +1,6 @@
 {
   "name": "foreman",
-  "version": "4.7.4",
+  "version": "4.8.0",
   "description": "Project continuity across chats for Claude Code, Codex and Antigravity: keeps your project roadmap beside your code, picks the next task with checked context, auto-archives old finished work, searches history, works in nested Git folders, and adds a live task panel in Claude Code.",
   "author": {
     "name": "Victor Villegas",
