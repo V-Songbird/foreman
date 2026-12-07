@@ -257,6 +257,11 @@ function acceptance(entry, recorded, unverified, flags) {
       description: "Go through what changed; the entry keeps waiting for your acceptance.",
       do: "Walk the user through what changed; the entry stays awaiting_acceptance.",
     },
+    {
+      label: "Clean read-only review",
+      description: "Run an independent read-only subagent on the diff against the entry's goal and checks.",
+      do: "Dispatch a fresh read-only subagent (no authoring history, given only the entry's why, what, verify and the commit or git diff from baseline) to check for regressions, missed edge cases and shortcut checks, label any findings per delivery.md's Review findings, report them to the user, and keep the entry awaiting_acceptance.",
+    },
   ];
   return {
     next: "ask_acceptance",

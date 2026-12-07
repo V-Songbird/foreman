@@ -53,8 +53,7 @@ function checkpoint(action, options) {
   }
   const complete = !OPEN.has(entry.status);
   const { session, agent } = currentScope(options);
-  // Antigravity has no stop event to read the file, so its checks arm nothing.
-  const scope = hostName() === "antigravity" ? null : scopePath(root, session, agent);
+  const scope = scopePath(root, session, agent);
   // A filename per entry keeps concurrent checkpoints from losing each other.
   // Only explicit check attempts arm Stop; asking the user a question after
   // start must never become an implicit demand to finish the task.

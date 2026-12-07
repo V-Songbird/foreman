@@ -39,7 +39,7 @@ Each host offers Foreman different events and tools, so a few things work differ
 | | Claude Code | Codex | Antigravity |
 | --- | --- | --- | --- |
 | Starting a tracked task | A hook opens the roadmap entry when Foreman's prompt becomes a task | The prompt opens the entry with an explicit start command | The same explicit start command |
-| Reminder when a task ends with its entry still open (`taskCloseGate`) | Once per task, the first attempt to finish is stopped with instructions to close the entry; the retry passes | After an explicit check finds the entry still open, Foreman asks Codex for one more turn | Not available: Antigravity has no task or stop event Foreman can use |
+| Reminder when a task ends with its entry still open (`taskCloseGate`) | Once per task, the first attempt to finish is stopped with instructions to close the entry; the retry passes | After an explicit check finds the entry still open, Foreman asks Codex for one more turn | After an explicit check finds the entry still open, Foreman asks Antigravity for one more turn |
 | A new session's reminder of open entries | On startup and clear, not when a session resumes | The same | At the first model call of a conversation |
 | Offering untracked work Foreman noticed | After a commit | After a commit, in every handoff and before reporting completion | After a commit, at the next model call, in every handoff and before reporting completion |
 | Advice based on how full the session is | When your auto-compact window is set ([settings](settings.md#environment-variables)) | Not available: Codex does not report it | Not available: Antigravity does not report it |

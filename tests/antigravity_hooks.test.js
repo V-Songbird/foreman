@@ -64,10 +64,10 @@ describe("the Antigravity manifest and registration", () => {
     assert.deepEqual({ name: root.author.name, email: root.author.email }, { name: claude.author.name, email: claude.author.email });
   });
 
-  test("the root registration carries the three events this host has, each launching the entrypoint", () => {
+  test("the root registration carries the four events this host uses, each launching the entrypoint", () => {
     const hooks = read("hooks.json");
     assert.deepEqual(Object.keys(hooks), ["foreman"]);
-    assert.deepEqual(Object.keys(hooks.foreman).sort(), ["PostToolUse", "PreInvocation", "PreToolUse"]);
+    assert.deepEqual(Object.keys(hooks.foreman).sort(), ["PostToolUse", "PreInvocation", "PreToolUse", "Stop"]);
     // Antigravity's parser takes PreToolUse and PostToolUse as matcher groups
     // and every other event as a flat list of handlers; one wrapped handler
     // there fails the whole file, and no Foreman hook runs.
@@ -194,7 +194,7 @@ describe("PreInvocation carries the session notice once, in this host's words", 
     writeRoadmap(project, [{ id: "001", title: "Ship the thing", status: "in_progress" }]);
     const first = run("PreInvocation", { invocationNum: 0 });
     assert.equal(injected(first).length, 1);
-    const notice = first.injectSteps[0].ephemeralMessage;
+    const notice = first.injectSteps[0].systemMessage.systemMessage;
     assert.match(notice, /\[Foreman\] Roadmap entries still open: 001/);
     assert.match(notice, /ask Foreman to resume, accept, or review\./);
     assert.doesNotMatch(notice, /foreman:roadmap/);
@@ -208,7 +208,7 @@ describe("PreInvocation carries the session notice once, in this host's words", 
     writeRoadmap(project, [{ id: "001", title: "Ship the thing", status: "planned" }]);
     assert.deepEqual(run("PreInvocation", { invocationNum: 0 }), {}, "unlisted: nothing new");
     writeConfig(project, { delegatedAcceptance: { orchestrator: "orch-1", sessions: [conversation] } });
-    const line = injected(run("PreInvocation", { invocationNum: 1 }))[0].ephemeralMessage;
+    const line = injected(run("PreInvocation", { invocationNum: 1 }))[0].systemMessage.systemMessage;
     assert.equal(line, "[Foreman] delegatedAcceptance lists this conversation: acceptance belongs to the orchestrator orch-1.");
     assert.deepEqual(run("PreInvocation", { invocationNum: 2 }), {}, "said once");
     const script = path.join(HOOKS_DIR, "codex-task.js");
@@ -218,8 +218,9 @@ describe("PreInvocation carries the session notice once, in this host's words", 
     assert.equal(JSON.parse(checkpoint.stdout).delegatedTo, "orch-1");
     const check = JSON.parse(runNodeScript(script, ["check", "--id", "001", "--session", conversation], null, env).stdout);
     assert.equal(check.delegatedTo, "orch-1");
-    assert.equal(check.stop_gate_scoped, false, "no stop event reads a checkpoint file here");
+    assert.equal(check.stop_gate_scoped, true, "arms Stop for this conversation");
     const without = JSON.parse(runNodeScript(script, ["check", "--id", "001"], null, { ...env, ANTIGRAVITY_CONVERSATION_ID: "" }).stdout);
+    assert.equal(without.stop_gate_scoped, false, "without a conversation id no scope is armed");
     assert.equal(without.delegatedTo, undefined, "no --session, today's output");
     assert.equal(without.discovery, discoveryInstructions());
   });
@@ -265,11 +266,11 @@ describe("PreInvocation carries the session notice once, in this host's words", 
     config("orch-1", [conversation]);
     assert.deepEqual(run("PreInvocation", { invocationNum: 1 }), {}, "same mtime and size: not read again");
     fs.utimesSync(file, 1_700_000_100, 1_700_000_100);
-    assert.match(injected(run("PreInvocation", { invocationNum: 2 }))[0].ephemeralMessage, /orchestrator orch-1\./);
+    assert.match(injected(run("PreInvocation", { invocationNum: 2 }))[0].systemMessage.systemMessage, /orchestrator orch-1\./);
     writeConfig(project, { delegatedAcceptance: { orchestrator: "orch-1", sessions: [conversation, "x"] } });
     assert.deepEqual(run("PreInvocation", { invocationNum: 3 }), {}, "same orchestrator: said once");
     writeConfig(project, { delegatedAcceptance: { orchestrator: "orch-2", sessions: [conversation] } });
-    assert.match(injected(run("PreInvocation", { invocationNum: 4 }))[0].ephemeralMessage, /orchestrator orch-2\./);
+    assert.match(injected(run("PreInvocation", { invocationNum: 4 }))[0].systemMessage.systemMessage, /orchestrator orch-2\./);
   });
 
   // [Foreman: 880] The latch keys on the config's path and size as well as
@@ -284,7 +285,7 @@ describe("PreInvocation carries the session notice once, in this host's words", 
     stamp(project, ["x"]);
     assert.deepEqual(run("PreInvocation", { invocationNum: 0 }), {}, "unlisted");
     stamp(project, [conversation]);
-    assert.match(injected(run("PreInvocation", { invocationNum: 1 }))[0].ephemeralMessage, /orchestrator orch-1\./);
+    assert.match(injected(run("PreInvocation", { invocationNum: 1 }))[0].systemMessage.systemMessage, /orchestrator orch-1\./);
   });
 
   test("another project's config with the same mtime and size is read", () => {
@@ -292,7 +293,7 @@ describe("PreInvocation carries the session notice once, in this host's words", 
     stamp(project, [crypto.randomUUID()]);
     stamp(other, [conversation]);
     assert.deepEqual(run("PreInvocation", { invocationNum: 0 }, { FOREMAN_PROJECT_DIR: project }), {}, "unlisted here");
-    assert.match(injected(run("PreInvocation", { invocationNum: 1 }, { FOREMAN_PROJECT_DIR: other }))[0].ephemeralMessage, /orchestrator orch-1\./);
+    assert.match(injected(run("PreInvocation", { invocationNum: 1 }, { FOREMAN_PROJECT_DIR: other }))[0].systemMessage.systemMessage, /orchestrator orch-1\./);
   });
 
   test("a project with nothing open, or no roadmap, injects nothing", () => {
@@ -326,7 +327,7 @@ describe("PreInvocation sweeps the queues other conversations left behind", () =
     fs.utimesSync(stuck, twoDaysAgo(), twoDaysAgo());
     assert.deepEqual(
       run("PreInvocation", { invocationNum: 5 }),
-      { injectSteps: [{ ephemeralMessage: "said a day ago" }] },
+      { injectSteps: [{ systemMessage: { systemMessage: "said a day ago" } }] },
       "its queue arrives, and its latch keeps the notice from coming back"
     );
     assert.ok(!fs.existsSync(stale));
@@ -358,7 +359,7 @@ describe("PostToolUse answers nothing and queues context for the next model call
     assert.deepEqual(run("PostToolUse", command), {});
     const next = run("PreInvocation", { invocationNum: 3 });
     assert.equal(injected(next).length, 1);
-    const text = next.injectSteps[0].ephemeralMessage;
+    const text = next.injectSteps[0].systemMessage.systemMessage;
     assert.match(text, /^\[Foreman\] A git commit command was invoked\. This hook cannot reliably observe this host's exit status/);
     assert.match(text, /This commit may complete an in-progress ROADMAP\.jsonl task \(001/);
     assert.doesNotMatch(text, /AskUserQuestion/);
@@ -374,7 +375,7 @@ describe("PostToolUse answers nothing and queues context for the next model call
     assert.deepEqual(run("PostToolUse", call("run_command", { CommandLine: "git commit -m 'ship'", Cwd: project })), {});
     const steps = injected(run("PreInvocation", { invocationNum: 3 }));
     assert.equal(steps.length, 2, "the orchestrator line (838), then the commit reminder");
-    const text = steps[1].ephemeralMessage;
+    const text = steps[1].systemMessage.systemMessage;
     assert.match(text, /"status":"awaiting_acceptance","commit":"<sha>"/);
     assert.match(text, /belongs to the orchestrator orch-1/);
     assert.match(text, /"source":"antigravity-suggested","status":"planned"/);
@@ -399,16 +400,59 @@ describe("PostToolUse answers nothing and queues context for the next model call
   });
 });
 
+describe("Stop requests one continuation when an explicit check found an open entry", () => {
+  const script = path.join(HOOKS_DIR, "codex-task.js");
+  const checkpoint = (action, id = "001") =>
+    runNodeScript(script, [action, "--id", id], null, {
+      FOREMAN_HOST: "antigravity",
+      FOREMAN_PROJECT_DIR: project,
+      ANTIGRAVITY_CONVERSATION_ID: conversation,
+    });
+
+  beforeEach(() => {
+    writeRoadmap(project, [{ id: "001", title: "Ship the thing", status: "planned" }]);
+  });
+
+  test("start alone never blocks Stop, and explicit check arms one continuation when taskCloseGate is block", () => {
+    writeConfig(project, { taskCloseGate: "block" });
+    assert.equal(checkpoint("start").status, 0);
+    assert.deepEqual(run("Stop", { terminationReason: "NO_TOOL_CALL", continuationActive: false }), {});
+    assert.equal(checkpoint("check").status, 1);
+    const first = run("Stop", { terminationReason: "NO_TOOL_CALL", continuationActive: false });
+    assert.equal(first.decision, "continue");
+    assert.match(first.reason, /\[Foreman\] The completion check for ROADMAP\.jsonl 001 is unresolved/);
+    assert.deepEqual(run("Stop", { terminationReason: "NO_TOOL_CALL", continuationActive: false }), {}, "consumed once");
+  });
+
+  test("Stop honors default off, continuationActive, and non-NO_TOOL_CALL termination reasons", () => {
+    checkpoint("start");
+    checkpoint("check");
+    assert.deepEqual(run("Stop", { terminationReason: "NO_TOOL_CALL", continuationActive: false }), {}, "default taskCloseGate is off");
+    writeConfig(project, { taskCloseGate: "block" });
+    assert.deepEqual(run("Stop", { terminationReason: "NO_TOOL_CALL", continuationActive: true }), {}, "continuationActive skips blocking");
+    assert.deepEqual(run("Stop", { terminationReason: "USER_CANCELED", continuationActive: false }), {}, "user cancel is never overridden");
+    const normal = run("Stop", { terminationReason: "NO_TOOL_CALL", continuationActive: false });
+    assert.equal(normal.decision, "continue");
+  });
+
+  test("awaiting_acceptance satisfies check and leaves Stop quiet", () => {
+    writeRoadmap(project, [{ id: "001", title: "Ship the thing", status: "awaiting_acceptance" }]);
+    writeConfig(project, { taskCloseGate: "block" });
+    assert.equal(checkpoint("check").status, 0);
+    assert.deepEqual(run("Stop", { terminationReason: "NO_TOOL_CALL", continuationActive: false }), {});
+  });
+});
+
 describe("malformed input and unknown events", () => {
   test("no conversation means allow, nothing to inject and nothing to bookkeep", () => {
     for (const raw of ["", "{", "null", "[]", "42", "{}", '{"workspacePaths":["x"]}']) {
-      for (const [event, expected] of [["PreToolUse", { decision: "allow" }], ["PreInvocation", {}], ["PostToolUse", {}]]) {
+      for (const [event, expected] of [["PreToolUse", { decision: "allow" }], ["PreInvocation", {}], ["PostToolUse", {}], ["Stop", {}]]) {
         const result = runNodeScript(ENTRY, [event], raw, {});
         assert.equal(result.status, 0, result.stderr);
         assert.deepEqual(JSON.parse(result.stdout), expected, `${event} on ${JSON.stringify(raw)}`);
       }
     }
-    const unknown = runNodeScript(ENTRY, ["Stop"], { conversationId: conversation }, {});
+    const unknown = runNodeScript(ENTRY, ["SubagentStop"], { conversationId: conversation }, {});
     assert.equal(unknown.status, 0);
     assert.equal(unknown.stdout, "");
   });

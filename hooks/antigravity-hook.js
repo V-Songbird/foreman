@@ -12,8 +12,8 @@
 // is always {} — so it waits in a per-conversation queue under the temp
 // directory and rides the next PreInvocation as a transient message, after
 // the session notice the first invocation of a conversation carries.
-// Antigravity has no task, stop or context-fill event, so those hooks are not
-// registered for it.
+// Antigravity has no task or context-fill event, so those hooks are not
+// registered for it; Stop runs the shared stop.js gate.
 
 const fs = require("fs");
 const os = require("os");
@@ -187,7 +187,7 @@ function preInvocation(data, { payload, workspace }) {
     if (notice) messages.unshift(notice);
   }
   writeState(data.conversationId, state);
-  answer(messages.length ? { injectSteps: messages.map((text) => ({ ephemeralMessage: text })) } : {});
+  answer(messages.length ? { injectSteps: messages.map((text) => ({ systemMessage: { systemMessage: text } })) } : {});
 }
 
 // The allow is never left empty: Antigravity reads an empty PreToolUse answer
@@ -215,7 +215,29 @@ function postToolUse(data, { payload, workspace }) {
   answer({});
 }
 
-const EVENTS = { PreInvocation: preInvocation, PreToolUse: preToolUse, PostToolUse: postToolUse };
+function stop(data, { payload, workspace }) {
+  if (data.continuationActive === true || (data.terminationReason && data.terminationReason !== "NO_TOOL_CALL")) {
+    answer({});
+    return;
+  }
+  try {
+    const out = runHook("stop.js", {
+      ...payload,
+      hook_event_name: "Stop",
+      stop_hook_active: Boolean(data.continuationActive),
+    }, workspace).trim();
+    const parsed = out ? JSON.parse(out) : null;
+    if (parsed && parsed.decision === "block" && typeof parsed.reason === "string" && parsed.reason) {
+      answer({ decision: "continue", reason: parsed.reason });
+      return;
+    }
+  } catch {
+    // hooks fail open
+  }
+  answer({});
+}
+
+const EVENTS = { PreInvocation: preInvocation, PreToolUse: preToolUse, PostToolUse: postToolUse, Stop: stop };
 
 function main() {
   const event = process.argv[2];

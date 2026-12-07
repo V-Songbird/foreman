@@ -169,7 +169,8 @@ describe('task.js finish', () => {
     assert.equal(git('status', '--porcelain'), '', 'nothing left behind');
     assert.equal(stored().status, 'awaiting_acceptance');
     assert.equal(stored().model, 'opus');
-    assert.deepEqual(result.options.map((o) => o.label), ['Accept (Recommended)', 'Review it first']);
+    assert.deepEqual(result.options.map((o) => o.label), ['Accept (Recommended)', 'Review it first', 'Clean read-only review']);
+    assert.match(result.options[2].do, /fresh read-only subagent.*no authoring history/);
     assert.ok(!result.unverified);
     // The Accept option's command closes the entry as done.
     runThen(result.options[0].then.replace(/^echo '([^']+)' \| /, ''), JSON.parse(/^echo '([^']+)'/.exec(result.options[0].then)[1]));
@@ -181,7 +182,7 @@ describe('task.js finish', () => {
     const start = ok(['start', '--id', '001']);
     write('src/a.js', 'two\n');
     const result = runThen(start.then, { status: 'done', files: ['src/a.js'], message: 'Change a', unverified: ['the banner renders'] });
-    assert.deepEqual(result.options.map((o) => o.label), ['Test it first (Recommended)', 'Accept', 'Review it first']);
+    assert.deepEqual(result.options.map((o) => o.label), ['Test it first (Recommended)', 'Accept', 'Review it first', 'Clean read-only review']);
     assert.deepEqual(result.unverified, ['the banner renders']);
     assert.equal(stored().notes.split('unverified: the banner renders').length, 2);
     assert.equal(git('log', '-1', '--format=%B').trim(), 'Change a\n\nForeman: 001');

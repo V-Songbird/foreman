@@ -62,7 +62,8 @@ checks in entry notes.
 
 With `requireVerification:true`, completed implementation becomes
 `awaiting_acceptance`; summarize the evidence and ask the user to accept or
-review. When checks remain unverified after that evidence comparison, offer
+review (including the `task.js finish` option to dispatch a fresh read-only
+subagent with no authoring history on the diff). When checks remain unverified after that evidence comparison, offer
 testing those checks first and keep the entry awaiting. An explicit acceptance
 closes it; feedback that the work is not ready returns it to `in_progress`
 with the feedback recorded. A background worker leaves acceptance to its

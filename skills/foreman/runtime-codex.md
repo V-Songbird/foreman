@@ -65,8 +65,9 @@ assume the shell defines a plugin-root variable.
 - In Antigravity, follow the Codex lifecycle above: `hooks/codex-task.js
   start` when execution of a selected entry begins, the entry paragraph's
   `scripts/task.js start` and `finish` around the work, `check` before
-  reporting a completed entry. No hook opens or closes an entry there and no stop reminder
-  exists, so those explicit calls are the whole lifecycle. The session notice
+  reporting a completed entry; a failed check arms the optional Stop reminder
+  for this conversation. No hook opens or closes an entry there, so those
+  explicit calls are the whole lifecycle. The session notice
   and a commit's reminders reach the model at its next call, not at the moment
   of the command.
 

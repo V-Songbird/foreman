@@ -9,7 +9,7 @@ finishing session could not run itself; leave out any that a later
 more still unverified, the first option is `Test it first (Recommended)`:
 print those lines verbatim, say nothing about whether it works, and stop —
 the entry stays `awaiting_acceptance` until they come back. With none, that option does not appear at all. Then
-ask whether the work holds up; only the user's explicit answer accepts.
+ask whether the work holds up (offering an independent read-only subagent review on the diff with no authoring history alongside accepting or declining); only the user's explicit answer accepts.
 Under `.foreman/config.json`'s `delegatedAcceptance`, the orchestrator it
 names accepts for the sessions it lists instead: in that orchestrator's own
 session its decision stands in for the user's answer, and a listed session

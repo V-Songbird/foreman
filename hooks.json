@@ -30,6 +30,13 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/antigravity-hook.js Stop",
+        "timeout": 10
+      }
     ]
   }
 }
