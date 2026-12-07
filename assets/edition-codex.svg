@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Codex">
-  <style>.ink{stroke:#252820}@media(prefers-color-scheme:dark){.ink{stroke:#eee9de}}</style>
+  <style>.ink{stroke:#1E1C19}@media(prefers-color-scheme:dark){.ink{stroke:#F3EDE2}}</style>
   <g transform="translate(64 64) scale(1.1) translate(-64 -64)">
   <path class="ink" d="M103 80A18 18 0 0 1 80 103 18 18 0 0 1 48 103 18 18 0 0 1 25 80 18 18 0 0 1 25 48 18 18 0 0 1 48 25 18 18 0 0 1 80 25 18 18 0 0 1 103 48 18 18 0 0 1 103 80Z" fill="#7b7ff2" stroke-width="3.5" stroke-linejoin="round" />
   <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">

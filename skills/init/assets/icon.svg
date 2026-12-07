@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="foreman:init skill" style="--accent:#21553b;--paper:#ffffff;--ink:#252820"><g stroke="#252820" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 30L30 19Q64 17 98 19L108 30Q110 64 108 98L98 109Q64 111 30 109L20 98Q18 64 20 30Z" fill="#21553b"/><path d="M48 104V28" fill="none" stroke-width="6"/><path d="M48 30Q70 34 92 42Q70 50 48 58Z" fill="#ffffff"/><path d="M30 104H90" fill="none"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="foreman:init skill">
+  <g stroke="#1E1C19" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="#282522" stroke="none"/>
+    <path d="M68 10 L94 10 L118 34 L118 60 Z" fill="#C85A22" stroke="none"/>
+    <path d="M69 11 L117 59" fill="none" stroke="#1E1C19" stroke-width="4"/>
+    <path d="M42 102 V28" fill="none" stroke="#FBF8F2" stroke-width="8"/>
+    <path d="M42 102 V28" fill="none" stroke="#1E1C19" stroke-width="4.2"/>
+    <path d="M44 32 Q62 25 80 34 Q90 38 94 33 L94 64 Q76 70 62 62 Q52 57 44 63 Z" fill="#F2AE49" stroke="#1E1C19" stroke-width="4.5"/>
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="none"/>
+  </g>
+</svg>

@@ -1,7 +1,7 @@
 {
   "name": "foreman",
   "version": "4.8.0",
-  "description": "Project continuity across chats for Claude Code, Codex and Antigravity: keeps your project roadmap beside your code, picks the next task with checked context, auto-archives old finished work, searches history, works in nested Git folders, and adds a live task panel in Claude Code.",
+  "description": "Project continuity so you stop re-explaining your plan in every new chat: keeps a live roadmap beside your code, picks the next task with checked files across Claude Code, Codex and Antigravity, archives old tasks, and adds a live task panel in Claude Code.",
   "author": {
     "name": "Victor Villegas",
     "email": "victor.villegas@tuta.com"
@@ -22,7 +22,7 @@
   "hooks": "./hooks/codex-hooks.json",
   "interface": {
     "displayName": "Foreman",
-    "shortDescription": "Remember your project plan across chats",
+    "shortDescription": "Stop re-explaining your project plan in every new chat",
     "longDescription": "Keep your project plan beside your code so every new chat picks up where you left off. Foreman picks the next task with checked context, automatically archives old finished tasks, searches past history, and keeps task acceptance your decision.",
     "developerName": "Victor Villegas",
     "category": "Productivity",
@@ -37,7 +37,7 @@
       "Check my roadmap against the code.",
       "Craft a Codex prompt for this task."
     ],
-    "brandColor": "#21553B",
+    "brandColor": "#C85A22",
     "composerIcon": "./assets/icon-on-light.png",
     "logo": "./assets/icon-on-light.png",
     "logoDark": "./assets/icon-on-dark.png"

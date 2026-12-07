@@ -1,1 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="One task id travels a single trail through four checkpoints"><style>.bg{fill:#f2f1ec}.bg{stroke:rgba(20,20,19,.14)}.ink{fill:#161612}.mut{fill:#6d6a60}.tr{stroke:#21553b}.nd{fill:#21553b}.id{fill:#21553b}@media(prefers-color-scheme:dark){.bg{fill:#141413}.bg{stroke:#30363d}.ink{fill:#ffffff}.mut{fill:#b9b9b1}.tr{stroke:#9ec8ac}.nd{fill:#9ec8ac}.id{fill:#9ec8ac}}.card,.bg{fill:#fff}.ink-frame{stroke:#252820;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.seal{stroke:#252820}.seal-paper{fill:#fff}text{font-kerning:normal;text-rendering:optimizeLegibility}@media(prefers-color-scheme:dark){.card,.bg{fill:#191c1b}.ink-frame{stroke:#eee9de}.seal{stroke:#eee9de}.seal-paper{fill:#191c1b}}</style><path class="bg ink-frame" d="M12 1 Q252 -2 688 1 Q699 0 699 12 L698 228 Q700 239 688 239 Q336 242 12 239 Q1 240 1 228 L2 12 Q0 1 12 1Z"/><line class="tr" x1="60" x2="640" y1="58" y2="58" stroke-width="7" opacity=".18" stroke-linecap="round"/><line class="tr" x1="60" x2="640" y1="58" y2="58" stroke-width="2" stroke-linecap="round"/><text class="id" x="60" y="31" font-size="14" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">019</text><circle class="nd" cx="60" cy="58" r="10"/><text class="mut" x="60" y="93" font-size="13.5" text-anchor="middle">roadmap</text><text class="id" x="253" y="31" font-size="14" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">019</text><circle class="nd" cx="253" cy="58" r="10"/><text class="mut" x="253" y="93" font-size="13.5" text-anchor="middle">decision note</text><text class="id" x="447" y="31" font-size="14" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">019</text><circle class="nd" cx="447" cy="58" r="10"/><text class="mut" x="447" y="93" font-size="13.5" text-anchor="middle">code anchor</text><text class="id" x="640" y="31" font-size="14" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">019</text><circle class="nd" cx="640" cy="58" r="10"/><text class="id" x="640" y="93" font-size="13.5" text-anchor="middle" font-weight="700">commit</text><text class="ink" x="24" y="178" font-size="46" font-weight="800" letter-spacing="-1">Nothing gets lost.</text><text class="mut" x="24" y="208" font-size="16.5">One id follows the task from roadmap to git history.</text><g transform="translate(612 176) rotate(-10) translate(-32 -32) scale(0.5)" aria-hidden="true"><g class="seal" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 30L30 19Q64 17 98 19L108 30Q110 64 108 98L98 109Q64 111 30 109L20 98Q18 64 20 30Z" fill="#21553b"/><path d="M64 36V58" fill="none"/><path d="M42 26Q64 24 86 26L86 36Q64 38 42 36Z" class="seal-paper"/><path d="M64 58L80 78Q81 90 64 104Q47 90 48 78Z" class="seal-paper"/></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 248" role="img" aria-label="One task id travels a single trail through four checkpoints: roadmap, decision note, code anchor and git commit.">
+  <style>
+    :root{--stock:#F6F1E7;--card:#FBF8F2;--ink:#1E1C19;--muted:#5E584F;--forge:#C85A22;--forgeSoft:#F6DFCF}
+    @media(prefers-color-scheme:dark){:root{--stock:#191816;--card:#201E1B;--ink:#F3EDE2;--muted:#B5ACA0;--forge:#EB7A3E;--forgeSoft:#382419}}
+    text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;text-rendering:optimizeLegibility}
+    .disp{font-family:'Bahnschrift','DIN Alternate','Franklin Gothic Medium','Arial Narrow',system-ui,sans-serif;font-weight:900}
+    .mono{font-family:ui-monospace,'SFMono-Regular',Consolas,monospace}
+  .bg{fill:#F6F1E7}.card{fill:#FBF8F2}.ink-frame{stroke:#1E1C19;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.seal{stroke:#1E1C19}text{font-kerning:normal;text-rendering:optimizeLegibility}@media(prefers-color-scheme:dark){.bg{fill:#191816}.card{fill:#201E1B}.ink-frame{stroke:#F3EDE2}.seal{stroke:#F3EDE2}}</style>
+  <path d="M26 8 Q344 6.2 674 8 Q693 8 692 26 Q693.5 124 692 222 Q693 241 674 240 Q344 241.8 26 240 Q7 241 8 222 Q6.5 124 8 26 Q7 8 26 8Z" fill="var(--stock)" stroke="var(--ink)" stroke-width="3"/>
+  <text x="28" y="46" class="disp" font-size="25" fill="var(--ink)">ONE TASK ID. NOTHING GETS LOST.</text>
+  <text x="28" y="70" font-size="14.5" font-weight="600" fill="var(--muted)">One local record follows work from your roadmap straight into Git history</text>
+
+  <line x1="88" x2="612" y1="138" y2="138" stroke="var(--forgeSoft)" stroke-width="12" stroke-linecap="round"/>
+  <line x1="88" x2="612" y1="138" y2="138" stroke="var(--forge)" stroke-width="3.5" stroke-linecap="round"/>
+
+  <g transform="translate(88, 138)">
+    <circle cx="0" cy="0" r="14" fill="var(--forge)" stroke="var(--ink)" stroke-width="2.5"/>
+    <text x="0" y="-24" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="var(--forge)">#019</text>
+    <text x="0" y="38" text-anchor="middle" font-size="14.5" font-weight="800" fill="var(--ink)">1 · Roadmap</text>
+  </g>
+  <g transform="translate(262, 138)">
+    <circle cx="0" cy="0" r="14" fill="var(--forge)" stroke="var(--ink)" stroke-width="2.5"/>
+    <text x="0" y="-24" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="var(--forge)">#019</text>
+    <text x="0" y="38" text-anchor="middle" font-size="14.5" font-weight="800" fill="var(--ink)">2 · Decision</text>
+  </g>
+  <g transform="translate(438, 138)">
+    <circle cx="0" cy="0" r="14" fill="var(--forge)" stroke="var(--ink)" stroke-width="2.5"/>
+    <text x="0" y="-24" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="var(--forge)">#019</text>
+    <text x="0" y="38" text-anchor="middle" font-size="14.5" font-weight="800" fill="var(--ink)">3 · File check</text>
+  </g>
+  <g transform="translate(612, 138)">
+    <circle cx="0" cy="0" r="14" fill="var(--forge)" stroke="var(--ink)" stroke-width="2.5"/>
+    <text x="0" y="-24" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="var(--forge)">#019</text>
+    <text x="0" y="38" text-anchor="middle" font-size="14.5" font-weight="800" fill="var(--ink)">4 · Git commit</text>
+  </g>
+
+  <text x="28" y="218" font-size="12.5" font-weight="700" fill="var(--muted)">Illustrative trail · <tspan fill="var(--ink)">Trade-off: Fast pick adds ~10k–16k tokens (+7.3% Opus 5, +8.3% Sonnet 5).</tspan></text>
+<g transform="translate(654 44) rotate(-8) translate(-22 -22) scale(0.34375)" aria-hidden="true"><g class="seal" stroke="#1E1C19" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="#282522" stroke="none"/>
+    <path d="M68 10 L94 10 L118 34 L118 60 Z" fill="#C85A22" stroke="none"/>
+    <path d="M69 11 L117 59" fill="none" stroke="#1E1C19" stroke-width="4"/>
+    <rect x="33" y="30" width="62" height="75" rx="8" fill="#FBF8F2" stroke="#1E1C19" stroke-width="4.5"/>
+    <rect x="47" y="21" width="34" height="16" rx="5" fill="#F2AE49" stroke="#1E1C19" stroke-width="4.2"/>
+    <path d="M44 56 L53 65 L68 48" fill="none" stroke="#C85A22" stroke-width="6"/>
+    <path d="M74 58 H84 M45 78 H83 M45 91 H71" fill="none" stroke="#1E1C19" stroke-width="4.5"/>
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="none"/>
+  </g></g></svg>

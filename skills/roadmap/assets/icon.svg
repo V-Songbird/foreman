@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="foreman:roadmap skill" style="--accent:#21553b;--paper:#ffffff;--ink:#252820"><g stroke="#252820" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 30L30 19Q64 17 98 19L108 30Q110 64 108 98L98 109Q64 111 30 109L20 98Q18 64 20 30Z" fill="#21553b"/><path d="M32 94Q48 96 56 80Q62 70 72 68Q88 64 94 40" fill="none" stroke-width="6"/><circle cx="32" cy="94" r="9" fill="#ffffff"/><circle cx="64" cy="72" r="9" fill="#ffffff"/><path d="M84 42L94 28 104 42Z" fill="#ffffff"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="foreman:roadmap skill">
+  <g stroke="#1E1C19" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="#282522" stroke="none"/>
+    <path d="M68 10 L94 10 L118 34 L118 60 Z" fill="#C85A22" stroke="none"/>
+    <path d="M69 11 L117 59" fill="none" stroke="#1E1C19" stroke-width="4"/>
+    <path d="M34 92 Q50 92 58 76 Q66 62 88 44" fill="none" stroke="#FBF8F2" stroke-width="7"/>
+    <circle cx="35" cy="92" r="10" fill="#FBF8F2" stroke="#1E1C19" stroke-width="4.2"/>
+    <circle cx="62" cy="69" r="10" fill="#FBF8F2" stroke="#1E1C19" stroke-width="4.2"/>
+    <path d="M77 35 L96 31 L93 50 Z" fill="#F2AE49" stroke="#1E1C19" stroke-width="4.2"/>
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="none"/>
+  </g>
+</svg>

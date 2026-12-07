@@ -2,7 +2,7 @@
   <img src="assets/banner-light.png#gh-light-mode-only" alt="Foreman" width="900" />
   <img src="assets/banner-dark.png#gh-dark-mode-only" alt="Foreman" width="900" />
   <h1>Foreman</h1>
-  <p><strong>Remember your project plan across chats with checked next-task context.</strong></p>
+  <p><strong>Stop re-explaining your project plan in every new chat.</strong></p>
 </div>
 
 <p align="center"><strong>Available on</strong></p>
@@ -18,30 +18,21 @@
 
 ## What does it do?
 
-Foreman is an add-on for Claude Code, the AI assistant that writes code for you. It remembers your project plan across chats so every session knows what comes next.
+Every fresh chat starts with amnesia. Handwritten TODO files drift behind the code, and you waste the first ten minutes reminding the assistant what finished yesterday and what blocks today's work.
 
-Plain task lists go stale, and new chats forget why work matters. Foreman ranks open tasks by what must finish first, checks your files, and builds a ready next-task prompt.
+Foreman keeps a live task roadmap right beside your repository across Claude Code, Codex and Antigravity. Ask what comes next. It ranks open work by blockers, checks your files on disk, and builds a ready starting prompt.
 
-Finished old tasks archive automatically, and past work stays searchable. Claude Code adds a live task panel, and one plan works across Claude Code, Codex, Antigravity and nested Git folders.
+Finished tasks archive automatically while staying searchable, nested Git folders share one plan, and Claude Code gets a live task panel.
 
-<p align="center"><img src="assets/mascot.svg" alt="Papers labeled Task #1, Side Request and Issue 104 gather into a plan. Ember answers 'What's next? This one.' and a stamp presses the Foreman seal on it." width="700"></p>
+<p align="center"><img src="assets/mascot.svg" alt="An AI bot scatters forgotten tasks and stale TODO notes. Ember holds the Foreman line and points to Task 20 with checked files." width="700"></p>
 
-*Ember is the mascot of the Foundry plugins. The scene is an illustration, not a measurement.*
+*Ember and the Foundry workbench. Illustration, not a timing measurement.*
 
-**You ask:** "What's next?"
-
-**You get:** ranked tasks, one pick, and a ready prompt checked against your files. This is an illustration, not recorded output.
-
-<details>
-<summary>Watch a recorded session on Claude Opus 5</summary>
-
-<p align="center"><img src="assets/demo.svg" alt="Recorded Foreman exchange on Claude Opus 5. Ask what is next, get ranked tasks, and open a fresh session with checked file lines." width="700"></p>
-
-</details>
+<p align="center"><img src="assets/example.svg" alt="Visual preview of Foreman. Completed tasks 18 and 19 stay checked on the roadmap while Task 20 hands off checked lines in store.js." width="700"></p>
 
 ## Install
 
-You need Claude Code 2.1.323 or later, Node.js 22 or later and Git 2.25 or later. Node.js runs Foreman locally, and Git tracks file changes.
+You need Claude Code 2.1.323 or later, [Node.js](https://nodejs.org) 22 or later (runs Foreman locally), and Git 2.25 or later (tracks file changes).
 
 1. Open Claude Code.
 2. Type these two lines, one at a time:
@@ -55,40 +46,40 @@ You need Claude Code 2.1.323 or later, Node.js 22 or later and Git 2.25 or later
 
 To check that it worked, run `claude plugin list` in a terminal. The list names `foreman`. Type `/foreman:init` to create `ROADMAP.jsonl`.
 
-Using Codex or Antigravity? Follow the [install guide](docs/knowledge/install.md).
-
-To get a new version, follow [Update](docs/knowledge/install.md#update).
+Using Codex or Antigravity? Follow the [install guide](docs/knowledge/install.md). To get a new version, follow [Update](docs/knowledge/install.md#update).
 
 ## How to use it
 
-- **Say "add this to the roadmap"** to save work with its reason and blockers.
-- **Say "what's next?"** for a ranked pick and a file-checked prompt.
-- **Open the task panel** in Claude Code, or say **"where are we?"** anywhere.
-- **Say "search the roadmap"** to find active or archived tasks.
-- **Say "check the plan against the code"** when the plan drifts.
+- **Say "add this to the roadmap"** to save new work with its reason and blockers.
+- **Say "what's next?"** for **Fast pick**: a ranked task recommendation and a file-checked starting prompt.
+- **Open the live task panel** in Claude Code, or ask **"where are we?"** on any host.
+- **Say "search the roadmap"** to look up active or archived tasks.
+- **Say "check the plan against the code"** for **Reconcile and pick** whenever files changed outside Foreman.
 
 Most people never change a setting. [Foreman settings](docs/knowledge/settings.md) lists every switch, including automatic archiving.
 
 ## Does it work?
 
-In recorded test sessions (Claude Code, August 29, 2026), Sonnet 5 and Opus 5 ran each task with Foreman against a written task paragraph. Both got every task right.
+In recorded test sessions (Claude Code, August 29, 2026), Sonnet 5 and Opus 5 ran coding tasks with Foreman against a hand-written task paragraph. Both completed every task accurately.
 
-Sample size and release version were not recorded. The current release has no separate measurement.
+<p align="center"><img src="assets/hero.svg" alt="Illustrative Foreman trail showing one task id moving across four checkpoints: roadmap, decision, file check and Git commit." width="700"></p>
 
-**Foreman cost more.** It added 8.3% on Sonnet 5 and 7.3% on Opus 5.
+Sample size and release version were not recorded, and the current release has no separate head-to-head batch yet.
 
-No Codex or Antigravity session has been measured yet. Results vary between runs.
+**Foreman cost more than a hand-written paragraph.** It added 8.3% on Sonnet 5 and 7.3% on Opus 5.
 
-[Foreman benchmarks](docs/knowledge/benchmarks.md) has every result, method and loss.
+No Codex or Antigravity session has been measured yet. Results vary between runs. [Foreman benchmarks](docs/knowledge/benchmarks.md) holds every result, recorded replay and loss.
 
 ## Good to know
 
-- **It is for one developer.** Foreman needs no server or account.
-- **Hand edits are partly open.** Shell commands can still change `ROADMAP.jsonl`.
-- **A pick costs extra.** **Fast pick** adds roughly 10,000 to 16,000 tokens; **Reconcile and pick** reads code first.
-- **Hosts differ.** Automatic help varies by host.
+- **Built for one developer locally.** Foreman needs no server or cloud account.
+- **Direct shell edits stay possible.** Terminal scripts can still edit `ROADMAP.jsonl` directly.
+- **Picking a task spends extra tokens.** Fast pick adds roughly 10,000 to 16,000 tokens; reconciling against code reads files first.
+- **Automatic hooks vary by host.** Manual commands work everywhere.
 
 [Foreman limits](docs/knowledge/limits.md) lists every limit in full.
+
+**Next on the Foundry workbench:** Link Foreman tasks with [Collet](https://github.com/V-Songbird/collet) to block out-of-scope edits while working, or add [Anneal](https://github.com/V-Songbird/anneal) to map confusing folders.
 
 ## Learn more
 

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 392" role="img" aria-label="Visual preview of Foreman remembering a project roadmap across chats: completed tasks stay checked, Task 20 is ranked next, and a ready handoff card checks src/store.js and test/store.test.js for the new session.">
+  <style>
+    :root{--stock:#F6F1E7;--card:#FBF8F2;--chip:#EFE7D8;--ink:#1E1C19;--muted:#5E584F;--rule:#D5CBB8;--forge:#C85A22;--forgeSoft:#F6DFCF;--goodBg:#E6F2E8;--goodInk:#1F5E32}
+    @media(prefers-color-scheme:dark){:root{--stock:#191816;--card:#201E1B;--chip:#2B2824;--ink:#F3EDE2;--muted:#B5ACA0;--rule:#3B3731;--forge:#EB7A3E;--forgeSoft:#382419;--goodBg:#1E3524;--goodInk:#8FD6A1}}
+    text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;text-rendering:optimizeLegibility}
+    .disp{font-family:'Bahnschrift','DIN Alternate','Franklin Gothic Medium','Arial Narrow',system-ui,sans-serif;font-weight:900}
+    .mono{font-family:ui-monospace,'SFMono-Regular',Consolas,monospace}
+  .bg{fill:#F6F1E7}.card{fill:#FBF8F2}.ink-frame{stroke:#1E1C19;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.seal{stroke:#1E1C19}text{font-kerning:normal;text-rendering:optimizeLegibility}@media(prefers-color-scheme:dark){.bg{fill:#191816}.card{fill:#201E1B}.ink-frame{stroke:#F3EDE2}.seal{stroke:#F3EDE2}}</style>
+  <path d="M26 8 Q344 6.2 674 8 Q693 8 692 26 Q693.5 196 692 366 Q693 385 674 384 Q344 385.8 26 384 Q7 385 8 366 Q6.5 196 8 26 Q7 8 26 8Z" fill="var(--stock)" stroke="var(--ink)" stroke-width="3"/>
+
+  <text x="28" y="44" class="disp" font-size="24" fill="var(--ink)">ASK &quot;WHAT&apos;S NEXT?&quot; IN ANY NEW CHAT.</text>
+  <text x="28" y="68" font-size="14" font-weight="600" fill="var(--muted)">Foreman ranks open work and hands the next chat a file-checked starting card</text>
+
+  <!-- LEFT: LIVE ROADMAP BOARD -->
+  <g transform="translate(24, 92)">
+    <rect x="0" y="0" width="276" height="244" rx="16" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5"/>
+    <text x="18" y="30" class="disp" font-size="13.5" letter-spacing="1.2" fill="var(--muted)">LIVE PROJECT ROADMAP</text>
+
+    <rect x="16" y="46" width="244" height="38" rx="9" fill="var(--goodBg)"/>
+    <text x="30" y="70" font-size="13.5" font-weight="800" fill="var(--goodInk)">✓ #18 Sign-in token fix</text>
+
+    <rect x="16" y="94" width="244" height="38" rx="9" fill="var(--goodBg)"/>
+    <text x="30" y="118" font-size="13.5" font-weight="800" fill="var(--goodInk)">✓ #19 CLI help output</text>
+
+    <rect x="16" y="142" width="244" height="46" rx="10" fill="var(--forgeSoft)" stroke="var(--forge)" stroke-width="2.5"/>
+    <text x="30" y="170" font-size="14.5" font-weight="800" fill="var(--forge)">→ #20 Save notes to disk</text>
+
+    <rect x="16" y="198" width="244" height="34" rx="8" fill="var(--chip)"/>
+    <text x="30" y="220" font-size="13" font-weight="600" fill="var(--muted)">○ #21 Add --due date filter</text>
+  </g>
+
+  <!-- CONNECTOR ARROW -->
+  <path d="M308 214 H336 M328 205 L338 214 L328 223" fill="none" stroke="var(--forge)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- RIGHT: READY HANDOFF CARD FOR FRESH SESSION -->
+  <g transform="translate(346, 92)">
+    <rect x="0" y="0" width="330" height="244" rx="16" fill="var(--card)" stroke="var(--forge)" stroke-width="3"/>
+    <rect x="18" y="16" width="174" height="26" rx="7" fill="var(--forge)"/>
+    <text x="105" y="34" text-anchor="middle" class="disp" font-size="12.5" letter-spacing="1" fill="#FFF9F2">NEXT TASK · READY</text>
+
+    <text x="18" y="70" font-size="18" font-weight="800" fill="var(--ink)">#20 · Save notes to disk</text>
+    <text x="18" y="92" font-size="13" font-weight="600" fill="var(--muted)">Ranked #1 · Unblocks task #21</text>
+
+    <text x="18" y="124" class="disp" font-size="12" letter-spacing="1" fill="var(--muted)">FILES CHECKED BEFORE START</text>
+
+    <rect x="18" y="136" width="294" height="36" rx="8" fill="var(--chip)"/>
+    <text x="30" y="159" class="mono" font-size="13" font-weight="700" fill="var(--ink)">src/store.js</text>
+    <text x="298" y="159" text-anchor="end" font-size="12" font-weight="800" fill="var(--goodInk)">✓ lines 5–25</text>
+
+    <rect x="18" y="182" width="294" height="36" rx="8" fill="var(--chip)"/>
+    <text x="30" y="205" class="mono" font-size="13" font-weight="700" fill="var(--ink)">test/store.test.js</text>
+    <text x="298" y="205" text-anchor="end" font-size="12" font-weight="800" fill="var(--goodInk)">✓ lines 4–18</text>
+  </g>
+
+  <text x="28" y="364" font-size="12.5" font-weight="700" fill="var(--muted)">Illustrative preview · <tspan fill="var(--ink)">One local plan shared across Claude Code, Codex &amp; Antigravity.</tspan></text>
+<g transform="translate(654 42) rotate(-6) translate(-21 -21) scale(0.328125)" aria-hidden="true"><g class="seal" stroke="#1E1C19" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="#282522" stroke="none"/>
+    <path d="M68 10 L94 10 L118 34 L118 60 Z" fill="#C85A22" stroke="none"/>
+    <path d="M69 11 L117 59" fill="none" stroke="#1E1C19" stroke-width="4"/>
+    <rect x="33" y="30" width="62" height="75" rx="8" fill="#FBF8F2" stroke="#1E1C19" stroke-width="4.5"/>
+    <rect x="47" y="21" width="34" height="16" rx="5" fill="#F2AE49" stroke="#1E1C19" stroke-width="4.2"/>
+    <path d="M44 56 L53 65 L68 48" fill="none" stroke="#C85A22" stroke-width="6"/>
+    <path d="M74 58 H84 M45 78 H83 M45 91 H71" fill="none" stroke="#1E1C19" stroke-width="4.5"/>
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="none"/>
+  </g></g></svg>

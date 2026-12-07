@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="foreman:foreman skill" style="--accent:#21553b;--paper:#ffffff;--ink:#252820"><g stroke="#252820" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 30L30 19Q64 17 98 19L108 30Q110 64 108 98L98 109Q64 111 30 109L20 98Q18 64 20 30Z" fill="#21553b"/><path d="M44 100V64Q44 42 64 42Q84 42 84 64V100Z" fill="#ffffff"/><circle cx="74" cy="76" r="3" fill="var(--ink)"/><path d="M34 100H94" fill="none"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="foreman:foreman skill">
+  <g stroke="#1E1C19" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="#282522" stroke="none"/>
+    <path d="M68 10 L94 10 L118 34 L118 60 Z" fill="#C85A22" stroke="none"/>
+    <path d="M69 11 L117 59" fill="none" stroke="#1E1C19" stroke-width="4"/>
+    <path d="M41 98 V56 A23 23 0 0 1 87 56 V98 Z" fill="#FBF8F2" stroke="#1E1C19" stroke-width="4.5"/>
+    <circle cx="75" cy="72" r="5" fill="#F2AE49" stroke="#1E1C19" stroke-width="3.5"/>
+    <path d="M31 98 H97" fill="none" stroke="#F2AE49" stroke-width="6"/>
+    <path d="M34 10 Q64 8 94 10 L118 34 Q120 64 118 94 L94 118 Q64 120 34 118 L10 94 Q8 64 10 34 Z" fill="none"/>
+  </g>
+</svg>
