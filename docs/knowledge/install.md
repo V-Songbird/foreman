@@ -1,6 +1,6 @@
 ---
 type: knowledge
-summary: "How to install Foreman in Claude Code, Codex and Antigravity, check that it worked and update it to a new release."
+summary: "Foreman is retired: how to load the last version from a copy, and how to remove an older install."
 related_files:
   - README.md
   - .claude-plugin/plugin.json
@@ -8,81 +8,53 @@ related_files:
   - plugin.json
 ---
 
-# Install and update Foreman
+# Install or remove Foreman
 
-This page says how to install Foreman on each host, how to tell it worked and how to move to a new release. The short form is in the README, under [Install](../../README.md#install).
+Foreman is retired. It gets no updates, and the marketplace that installed it is no longer available.
 
 ## Claude Code
 
-You need Claude Code 2.1.323 or later, Node.js, and Git 2.25 or later. Foreman is tested with Node.js 22.
+You need Claude Code 2.1.323 or later, Node.js 22 or later, and Git 2.25 or later.
 
-Inside Claude Code, run:
+In a terminal, run:
 
-```text
-/plugin marketplace add V-Songbird/foundry
-/plugin install foreman@foundry
+```shell
+git clone https://github.com/V-Songbird/foreman.git
+claude --plugin-dir ./foreman
 ```
 
-Then start a new session.
-
-To check that it worked, run `claude plugin list` in a terminal. The list names `foreman`. Then run `/foreman:init` once in the project. Init creates `ROADMAP.jsonl` and `.foreman/config.json`.
+This loads Foreman for that session only. To check that it worked, run `claude --plugin-dir ./foreman plugin list`. The list names `foreman@inline`.
 
 ## Codex
 
-You need Codex with plugin support, Node.js, and Git 2.25 or later.
-
-In a terminal, run:
-
-```text
-codex plugin marketplace add V-Songbird/foundry
-codex plugin add foreman@foundry
-```
-
-Trust its hooks with `/hooks`; they do nothing until you do. Then start a new session.
-
-To check that it worked, run `codex plugin list --marketplace foundry`. Then ask Foreman to initialize the project, or type `$foreman:init`.
+Codex installed Foreman from the marketplace that is no longer available. No other way to install it in Codex has been tested.
 
 ## Antigravity
 
-You need the Antigravity CLI, Node.js, and Git 2.25 or later. Antigravity has no marketplace for third-party plugins, so you install from a copy of the [Foundry repository](https://github.com/V-Songbird/foundry). Replace `<path-to-clone>` with a folder of your choice.
-
-In a terminal, run:
+You need the Antigravity CLI, Node.js 22 or later, and Git. In a terminal, run:
 
 ```shell
-git clone --recurse-submodules https://github.com/V-Songbird/foundry.git <path-to-clone>
-agy plugin install <path-to-clone>/foreman
+git clone https://github.com/V-Songbird/foreman.git
+agy plugin install ./foreman
 agy plugin list
 ```
 
-Then start a new conversation. The list names `foreman` when it worked. Run `/init` once in the project.
+Then start a new conversation. The list names `foreman` when it worked. The package was checked with `agy plugin validate` on 2026-12-29, but not installed again this way.
 
 ## Update
 
-### Claude Code
+There are no more versions.
 
-In Claude Code, run these. Then start a new session:
+## Remove an older install
 
-```text
-/plugin marketplace update foundry
-/plugin update foreman@foundry
-```
-
-### Codex
-
-In Codex, run these. Then start a new session. A changed hook stays off until you trust it again in `/hooks`:
-
-```text
-codex plugin marketplace upgrade
-codex plugin remove foreman@foundry
-codex plugin add foreman@foundry
-```
-
-### Antigravity
-
-In Antigravity, run these. Then start a new conversation:
+If you installed Foreman from the Foundry marketplace in Claude Code, run this in a terminal:
 
 ```shell
-git -C <path-to-clone> pull
-git -C <path-to-clone> submodule update --init
-agy plugin install <path-to-clone>/foreman
+claude plugin uninstall foreman@foundry
+```
+
+In Codex, run:
+
+```shell
+codex plugin remove foreman@foundry
 ```

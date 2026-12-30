@@ -1,12 +1,5 @@
 > [!IMPORTANT]
-> **Archived — Superseded by [Foundry 2.0](https://github.com/V-Songbird/foundry).** Standalone Foundry 1.x `foreman` has been compiled into **[Foundry 2.0](https://github.com/V-Songbird/foundry)** (`foundry@2.0.0`), a single zero-dependency 3-host plugin and unified CLI. The Foundry 1.x marketplace snapshot is preserved at tag [`archive/marketplace-v1`](https://github.com/V-Songbird/foundry/tree/archive/marketplace-v1), and Claude Desktop UI mod tooling now lives in standalone **[Mod Kit](https://github.com/V-Songbird/mod-kit)**.
->
-> **Upgrade from Foundry 1.x (Claude Code):**
-> ```shell
-> claude plugin uninstall foreman@foundry
-> claude plugin marketplace update foundry
-> claude plugin install foundry@foundry
-> ```
+> **Foreman is retired.** It gets no updates, fixes or support, and this repository is read-only. The marketplace that installed it is no longer available. You can still [run the last version from a copy](#install).
 
 <div align="center">
   <img src="assets/banner-light.png#gh-light-mode-only" alt="Foreman" width="900" />
@@ -42,21 +35,16 @@ Finished tasks archive automatically while staying searchable, nested Git folder
 
 ## Install
 
-You need Claude Code 2.1.323 or later, [Node.js](https://nodejs.org) 22 or later (runs Foreman locally), and Git 2.25 or later (tracks file changes).
+Foreman has no marketplace anymore. In Claude Code you can load the last version from a copy, one session at a time. You need Claude Code 2.1.323 or later, Node.js 22 or later, and Git 2.25 or later.
 
-1. Open Claude Code.
-2. Type these two lines, one at a time:
+In a terminal, run:
 
-   ```text
-   /plugin marketplace add V-Songbird/foundry
-   /plugin install foreman@foundry
-   ```
+```shell
+git clone https://github.com/V-Songbird/foreman.git
+claude --plugin-dir ./foreman
+```
 
-3. Start a new session.
-
-To check that it worked, run `claude plugin list` in a terminal. The list names `foreman`. Type `/foreman:init` to create `ROADMAP.jsonl`.
-
-Using Codex or Antigravity? Follow the [install guide](docs/knowledge/install.md). To get a new version, follow [Update](docs/knowledge/install.md#update).
+Using Codex or Antigravity, or removing an older install? Follow the [install guide](docs/knowledge/install.md).
 
 ## How to use it
 
@@ -89,13 +77,11 @@ No Codex or Antigravity session has been measured yet. Results vary between runs
 
 [Foreman limits](docs/knowledge/limits.md) lists every limit in full.
 
-**Next on the Foundry workbench:** Link Foreman tasks with [Collet](https://github.com/V-Songbird/collet) to block out-of-scope edits while working, or add [Anneal](https://github.com/V-Songbird/anneal) to map confusing folders.
-
 ## Learn more
 
 [How Foreman works](docs/knowledge/how-it-works.md) · [Install and update](docs/knowledge/install.md) · [Foreman settings](docs/knowledge/settings.md) · [Foreman limits](docs/knowledge/limits.md) · [Foreman benchmarks](docs/knowledge/benchmarks.md)
 
-Release notes are on the [Foreman releases page](https://github.com/V-Songbird/foreman/releases). Report a bug on [Foreman's issue tracker](https://github.com/V-Songbird/foreman/issues), a vulnerability as [SECURITY.md](SECURITY.md) says. To change Foreman, read [CONTRIBUTING.md](CONTRIBUTING.md). [Foundry](https://github.com/V-Songbird/foundry) lists the whole family.
+Release notes are on the [Foreman releases page](https://github.com/V-Songbird/foreman/releases).
 
 ## License
 

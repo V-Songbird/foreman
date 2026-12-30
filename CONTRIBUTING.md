@@ -1,6 +1,6 @@
 # Contributing
 
-Foreman is part of the [Foundry marketplace](https://github.com/V-Songbird/foundry) and has a single maintainer. Contributions are welcome as bug reports, suggestions and pull requests.
+Foreman is retired and this repository is read-only, so it takes no reports, suggestions or pull requests. The rest of this page is kept as a record of how it was built.
 
 One package serves Claude Code, Codex and Antigravity. Most of the code serves all three hosts, the assistants Foreman runs inside, so a change to shared behavior reaches every host at once.
 
@@ -205,7 +205,7 @@ One version number covers every host. Bump it in the three manifests in the rele
 - `.codex-plugin/plugin.json`
 - `plugin.json`
 
-Both [Foundry](https://github.com/V-Songbird/foundry) catalogs pin the same `main` commit. The Claude Code catalog also repeats the version, because the Claude desktop app offers an update only when that field changes. A release moves both pins and that version together.
+Both Foundry catalogs pin the same `main` commit. The Claude Code catalog also repeats the version, because the Claude desktop app offers an update only when that field changes. A release moves both pins and that version together.
 
 A pull request never changes a contributor's installed plugins or personal configuration.
 
